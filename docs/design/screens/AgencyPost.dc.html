@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Post a casting for a client</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.k{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#5E5A6B}
+.q{font-size:15px;font-weight:600;margin:0 0 8px;padding:0}
+fieldset{margin:0;padding:0;border:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="AgencyCastings.dc.html" aria-label="Close" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #17132A">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </a>
+      <div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px" aria-label="Step 1 of 5">
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+      </div>
+      <button type="button" style="min-height: 44px; border: 0; background: transparent; padding: 0; font-size: 15px; font-weight: 600; color: #5E5A6B">Save draft</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span class="k">New casting from a client brief</span>
+      <h1 class="d" style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em">Who's it for?</h1>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span class="q" style="margin: 0">Client</span>
+        <input type="text" value="Lumière Skin" style="height: 48px; padding: 0 14px; border-radius: 12px; border: 1.5px solid #DAD5CC; background: #FFFFFF; font: inherit; font-size: 16px; color: #17132A">
+      </label>
+      <label style="min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer">
+        <input type="checkbox" checked="{{ hide }}" onChange="{{ flipHide }}" style="width: 22px; height: 22px; margin: 0; accent-color: #6236E8">
+        <span style="font-size: 14.5px">Hide the name. Talent see "a skincare brand"</span>
+      </label>
+    </div>
+
+    <fieldset>
+      <legend class="q">Who can apply</legend>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+          <button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.pressed }}" style="padding: 12px 14px; border-radius: 14px; text-align: left; display: flex; gap: 12px; align-items: flex-start; background: #FFFFFF; color: #17132A; border: 1.5px solid {{ m.bd }}">
+            <span style="width: 20px; height: 20px; margin-top: 1px; border-radius: 10px; flex: none; border: 1.5px solid {{ m.ring }}; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 5px; background: {{ m.dot }}"></span></span>
+            <span style="display: flex; flex-direction: column; gap: 2px">
+              <span style="font-size: 15px; font-weight: 600">{{ m.title }}</span>
+              <span style="font-size: 13px; line-height: 1.35; color: #5E5A6B">{{ m.sub }}</span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8; border-bottom: 1px solid #E3DFD8">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 600">Your commission</span>
+        <span style="font-size: 13px; color: #5E5A6B">Shown to talent next to the fee</span>
+      </span>
+      <input type="text" inputmode="numeric" value="20%" class="n" style="width: 72px; height: 44px; border-radius: 12px; border: 1.5px solid #DAD5CC; background: #FFFFFF; text-align: center; font: inherit; font-size: 16px; font-weight: 600; color: #17132A">
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 30px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12.5px; color: #5E5A6B">Talent will see</span>
+      <span style="font-size: 15px; font-weight: 600">{{ summary }}</span>
+    </div>
+    <a href="AgencyCastings.dc.html" style="height: 52px; border-radius: 26px; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Next: roles</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { hide: true, mode: 'free' };
+  }
+  renderVals() {
+    const M = [
+      ['roster', 'Our roster only', 'Private. Only talent you represent see it.'],
+      ['free', 'Our roster and freelancers', 'Freelancers can apply. If booked, you manage this job for them.'],
+      ['all', 'Everyone, including other agencies', 'Other agencies can submit their talent too.']
+    ];
+    const modes = M.map(([id, title, sub]) => {
+      const on = this.state.mode === id;
+      return { title, sub, pressed: on ? 'true' : 'false', bd: on ? '#6236E8' : '#E3DFD8', ring: on ? '#6236E8' : '#8C879A', dot: on ? '#6236E8' : 'transparent', pick: () => this.setState({ mode: id }) };
+    });
+    const who = this.state.hide ? 'a skincare brand' : 'Lumière Skin';
+    return {
+      modes, hide: this.state.hide,
+      flipHide: () => this.setState({ hide: !this.state.hide }),
+      summary: 'Starlight Talent, casting for ' + who
+    };
+  }
+}
+</script>
+</body>
+</html>

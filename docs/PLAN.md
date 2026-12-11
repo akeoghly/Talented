@@ -19,6 +19,8 @@
 | 7 | Minimum age | **18+ only at launch.** No child or teen talent, no guardian accounts for now |
 | 8 | Build | **In-house team** |
 | 9 | Design partners | **Yes:** agencies/casting contacts are available for interviews and beta |
+| 11 | Who can post castings | **Companies and agencies.** Agencies post when a client briefs them directly (§4.2) |
+| 12 | Monetisation | Talent free; agencies and companies pay for volume and pro tools after a free beta (§9) |
 | 10 | UI | Designed before coding: [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg), with a copy of the screens in [`design/screens/`](design/screens/) |
 
 ## 1. Goals
@@ -90,6 +92,13 @@ One person can have several roles (e.g. a model who is also a booker at an agenc
 - **Representation offers** (message + key terms summary; the contract itself is signed off-platform).
 - **Roster management**: divisions, internal notes, availability overview, **packages** (curated sets of talent with comp cards, shareable via link to clients, including non-users).
 - **Submit talent to a role** (one or many at once) with pitch notes and quoted fee.
+- **Post castings for clients** (when a company briefs the agency directly). Same posting flow as companies, plus:
+  - **Client name**, shown or hidden ("a skincare brand"), and client category for exclusivity.
+  - **Who can apply**: *our roster only* (private), *our roster and freelancers* (default), or *everyone, including other agencies*.
+  - **Agency commission** stated up front and shown to talent next to the fee.
+  - A freelancer booked through an agency's posting is managed by that agency **for that job only**; it does not create a representation.
+  - Talent from another agency are submitted by their own agency; any split between agencies is agreed off-platform.
+  - Casting cards show "Posted by [agency] for [client or category]" so talent always know who they're dealing with.
 - Team members (owner, agent/booker, assistant).
 
 ### 4.3 Company (posting jobs)
@@ -240,12 +249,14 @@ Representation (agency_id, talent_id, status[offered|active|ended], divisions[],
                 direct_apply_rule[cc_agency|via_agency_only|freelance_outside_divisions])
 Package (agency_id, name, share_token) / PackageItem
 
-Job (id, company_id, title, confidential_client, client_category, media[], description,
+Job (id, posted_by_org_id, poster_type[company|agency], client_name?, client_hidden,
+     agency_commission_pct?, title, client_category, media[], description,
      location, casting_date, callback_date, fitting_date, shoot_dates[], deadline,
      usage {media[], territory[], duration, exclusivity}, payment_terms, status)
 JobRole (job_id, name, description, requirements jsonb, languages[], playing_age,
          fee_type, fee_min, fee_max, currency=SGD, headcount,
-         application_mode[open|agency_only|direct_only], questions[], self_tape_instructions)
+         application_mode[open|agency_only|direct_only|roster_only|roster_and_freelancers],
+         questions[], self_tape_instructions)
 Application (role_id, talent_id, source[direct|agency], agency_id?, status, answers,
              media_ids[], quoted_fee, notes)
 Shortlist / ShortlistItem / ShortlistShareLink
@@ -261,15 +272,41 @@ ConsentRecord (user_id, purpose, version, given_at)   -- PDPA
 AuditLog
 ```
 
-## 9. Monetisation (connect-only)
+## 9. Monetisation
 
-| Model | Who pays | Notes |
-|---|---|---|
-| **Org subscriptions** (core) | Agencies & companies | e.g. Free (1 active job / small roster) → Pro → Team; tiers by seats, active jobs, scouting filters, packages, saved-search alerts. Sold on the web via Stripe in SGD; apps show plan status. Apple's and Google's rules for B2B/multi-platform subscriptions bought outside the app change often; check them before launch. |
-| Featured / urgent castings | Companies | Pin to top, push to matching talent |
-| Talent | Free | Keeps the no-fee promise simple and avoids employment-agency fee questions. Optional talent premium (extra media, profile insights) later, which must use in-app purchase in the apps |
+### 9.1 Principles
+1. **Talent never pay to apply or to be seen.** This keeps the no-fee promise simple, keeps the supply side growing, and avoids employment-agency fee questions.
+2. **Charge the businesses that make money from a booking:** agencies and companies. They buy on the web, by card or PayNow via Stripe, and can expense it.
+3. **Charge for volume and pro tools, not for the basics.** A company's first casting and all its applicants are free; an agency can always submit its roster.
+4. **No pay-to-rank.** Paying never moves talent up an applicant list. Companies must trust that the shortlist is the best fit, or the product stops working.
+5. **Free until it works.** Design partners and early users are free during the beta. Start charging once a typical casting reliably gets enough relevant applicants (set the target with design partners, e.g. 10+ fitting applicants within 72 hours).
 
-Launch tactic: **free for agencies and companies for the first months** in exchange for feedback, to build supply and demand together.
+### 9.2 Plans (starting hypotheses: test prices with design partners)
+
+| Plan | Who | Includes | Price to test |
+|---|---|---|---|
+| **Free** | Companies | 1 open casting at a time, up to 2 roles, full applicant review | Free |
+| **Per casting** | Occasional posters (brands, SMEs) | One more open casting, all features for that casting | S$[49–99] each |
+| **Studio** | Casting directors, production houses, creative agencies | Unlimited castings, 3 seats, client approval links, saved talent lists, search and invite talent | S$[149–249]/month |
+| **Agency Starter** | Agencies | Roster up to 15, submit to castings, 1 posted casting at a time, 1 seat | Free |
+| **Agency Pro** | Agencies | Unlimited roster, **scouting search and alerts**, unlimited posted castings, packages, 3 seats | S$[99–199]/month |
+| **Agency Team** | Larger agencies | More seats, divisions, reporting | S$[299+]/month |
+| **Featured casting** (add-on) | Anyone posting | Pinned in the feed and a push to closely matching talent | S$[29–49] per casting |
+
+Prices in [brackets] are placeholders to validate in interviews, not research. Offer about two months free on yearly billing.
+
+**What each side pays for.** Scouting (finding new faces) and posting client castings are what agencies value most, so they sit in Agency Pro. For companies, the paid hooks are volume, team seats and client approval links.
+
+### 9.3 Later options
+- **Talent Plus (optional, after launch)**: extra photo and video slots, profile insights, self-tape tools. It never improves ranking. Must use Apple/Google in-app purchase (15% for small developers on yearly revenue under US$1M, otherwise up to 30%). Check with your lawyer that a talent subscription doesn't count as a job-seeker fee.
+- **Bookings and payments (Phase 3)**: if users ask for it, handle payment through the platform (Stripe Connect, PayNow) and take a small booking fee (e.g. 5–10%). Talent are often paid 60–90 days after a shoot, so **faster payouts** ("get paid in 7 days for a small fee") could become a strong paid feature.
+- **Regional expansion**: Singapore is a small market, so most long-term revenue growth comes from adding Malaysia and other SEA markets (usage territories are already in the data model).
+
+### 9.4 Not recommended
+Display ads (cheapens the product and leaks attention to competitors), selling or sharing user data (PDPA and trust), charging talent to apply, and paid ranking.
+
+### 9.5 Where people pay
+Subscriptions and per-casting purchases are sold on the **website** via Stripe in SGD. The apps show plan status and limits, with no purchase buttons or links, which is how many business apps handle App Store rules; re-check Apple guideline 3.1 and Google Play billing policy before launch. Only a talent subscription, if added, goes through in-app purchase (RevenueCat makes this simpler). GST (9%) applies once you're GST-registered.
 
 ## 10. App store checklist
 - Apple Developer Program (US$99/yr) and Google Play Console (US$25 once), registered as your **Singapore company** (Pte Ltd with ACRA; a D‑U‑N‑S number is needed and free via Apple).
@@ -293,6 +330,7 @@ Flows to prototype first:
 4. Agency scouting search → representation offer → talent accepts.
 5. Agency submits 5 roster talent to a role; represented talent's direct application auto-links to the agency.
 6. Company shares a shortlist link with its client for approval and records the booking.
+7. Agency posts a client's brief (client hidden, roster and freelancers), reviews applicants and submits a shortlist to the client.
 
 ## 12. Brand & design
 

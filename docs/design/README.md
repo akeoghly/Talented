@@ -8,7 +8,7 @@ The live, clickable designs are on the [UI design canvas](https://claude.ai/arti
 |---|---|
 | Start | Welcome (choose role), talent onboarding |
 | Talent | Castings feed, casting detail, apply, my applications, profile / comp card |
-| Agency | Today, submit roster to a casting, scout new talent |
+| Agency | Today, submit roster to a casting, scout new talent, castings (posted by us / from companies), post a casting for a client |
 | Company | My castings, post a casting (fee & usage step), review applicants |
 
 Design rules and tokens: see section 12 of [../PLAN.md](../PLAN.md).

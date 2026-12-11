@@ -113,6 +113,22 @@
    "h": 844,
    "title": "Company \u00b7 Review applicants",
    "is_interactive": true
+  },
+  "AgencyCastings.dc.html": {
+   "x": 1410,
+   "y": 3000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Castings (posted by us / from companies)",
+   "is_interactive": true
+  },
+  "AgencyPost.dc.html": {
+   "x": 1880,
+   "y": 3000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Post a casting for a client, step 1 of 5",
+   "is_interactive": true
   }
  },
  "order": [
@@ -126,6 +142,8 @@
   "AgencyHome.dc.html",
   "AgencySubmit.dc.html",
   "AgencyScout.dc.html",
+  "AgencyCastings.dc.html",
+  "AgencyPost.dc.html",
   "CompanyCastings.dc.html",
   "CompanyPost.dc.html",
   "CompanyApplicants.dc.html"

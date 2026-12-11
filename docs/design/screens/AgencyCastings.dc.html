@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Castings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.role{min-height:56px;display:flex;align-items:center;gap:12px;border-top:1px solid #E3DFD8;color:#17132A}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:#5E5A6B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; font-weight: 600; color: #5E5A6B">Starlight Talent</span>
+        <h1 class="d" style="margin: 0; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.03em">Castings</h1>
+      </div>
+      <a href="AgencyPost.dc.html" style="height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: #6236E8; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Post
+      </a>
+    </div>
+    <div role="tablist" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 4px; border-radius: 14px; background: #EAE6DF">
+      <button type="button" role="tab" onClick="{{ showOurs }}" aria-selected="{{ oursSel }}" style="height: 40px; border: 0; border-radius: 10px; font-size: 14px; font-weight: 700; background: {{ oursBg }}; color: {{ oursFg }}">Posted by us · 2</button>
+      <button type="button" role="tab" onClick="{{ showTheirs }}" aria-selected="{{ theirsSel }}" style="height: 40px; border: 0; border-radius: 10px; font-size: 14px; font-weight: 700; background: {{ theirsBg }}; color: {{ theirsFg }}">From companies · 12</button>
+    </div>
+  </div>
+
+  <sc-if value="{{ ours }}" hint-placeholder-val="{{ true }}">
+    <div style="padding: 18px 20px 0; display: flex; flex-direction: column; gap: 12px">
+      <article style="padding: 16px 16px 4px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E3DFD8">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+          <h2 class="d" style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em">Lumière Skin online ad</h2>
+          <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B; white-space: nowrap">Closes Fri</span>
+        </div>
+        <div style="margin: 4px 0 12px; font-size: 13px; color: #5E5A6B">Talent see "a skincare brand" · roster + freelancers</div>
+        <a href="AgencyCastings.dc.html" class="role">
+          <span style="flex: 1; font-size: 15px; font-weight: 600">Lead, 20–30</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B"><b style="color: #3F1DA0">9 freelancers</b> · 3 roster</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E5A6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+      </article>
+      <article style="padding: 16px 16px 4px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E3DFD8">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+          <h2 class="d" style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em">Hotel opening night</h2>
+          <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B; white-space: nowrap">Closes 15 Jan</span>
+        </div>
+        <div style="margin: 4px 0 12px; font-size: 13px; color: #5E5A6B">Private · our roster only</div>
+        <a href="AgencyCastings.dc.html" class="role">
+          <span style="flex: 1; font-size: 15px; font-weight: 600">Emcee, bilingual</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B"><b style="color: #3F1DA0">4 interested</b></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E5A6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+      </article>
+      <p style="margin: 2px 4px 0; font-size: 13px; line-height: 1.45; color: #5E5A6B">A client brief came straight to you? Post it here. Your roster sees it first, and you choose whether freelancers or other agencies can apply.</p>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ theirs }}" hint-placeholder-val="{{ false }}">
+    <div style="padding: 18px 20px 0; display: flex; flex-direction: column; gap: 8px">
+      <div style="padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 16px; font-weight: 600">Bank TVC · Young professional</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B">S$1,800 · closes in 2 days · <b style="color: #3F1DA0">7 of yours fit</b></span>
+        </div>
+        <a href="AgencySubmit.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #17132A; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Submit</a>
+      </div>
+      <div style="padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 16px; font-weight: 600">Airline print · Cabin crew</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B">Agencies only · closes 6 Jan · <b style="color: #3F1DA0">5 fit</b></span>
+        </div>
+        <a href="AgencySubmit.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #17132A; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Submit</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding: 8px 8px 26px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="AgencyHome.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="AgencyCastings.dc.html" aria-current="page" class="tb" style="font-weight: 700; color: #6236E8">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Castings</a>
+    <a href="AgencyScout.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Scout</a>
+    <a href="AgencyHome.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>Roster</a>
+    <a href="AgencyHome.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 'ours' };
+  }
+  renderVals() {
+    const ours = this.state.tab === 'ours';
+    const on = { bg: '#FFFFFF', fg: '#17132A' }, off = { bg: 'transparent', fg: '#5E5A6B' };
+    const a = ours ? on : off, b = ours ? off : on;
+    return {
+      ours, theirs: !ours,
+      showOurs: () => this.setState({ tab: 'ours' }), showTheirs: () => this.setState({ tab: 'theirs' }),
+      oursSel: ours ? 'true' : 'false', theirsSel: ours ? 'false' : 'true',
+      oursBg: a.bg, oursFg: a.fg, theirsBg: b.bg, theirsFg: b.fg
+    };
+  }
+}
+</script>
+</body>
+</html>
