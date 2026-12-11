@@ -1,0 +1,84 @@
+:root {
+  --paper: #F5F3EF;
+  --surface: #FFFFFF;
+  --ink: #17132A;
+  --violet: #6236E8;
+  --violet-800: #3F1DA0;
+  --violet-100: #E9E2FF;
+  --violet-300: #B9A3FF;
+  --line: #E3DFD8;
+  --chip: #DAD5CC;
+  --muted: #5E5A6B;
+  --coral: #FF6B57;
+}
+body {
+  font-family: 'Instrument Sans', sans-serif;
+  color: #17132A;
+  font-size: 32px;
+  line-height: 1.35;
+}
+section {
+  background: #F5F3EF;
+  padding: 128px;
+  box-sizing: border-box;
+  counter-increment: page;
+  display: flex;
+  flex-direction: column;
+}
+section::after {
+  content: "Talented concept  ·  " counter(page);
+  position: absolute;
+  left: 128px;
+  bottom: 56px;
+  font-size: 24px;
+  color: #5E5A6B;
+}
+h1, h2, h3 {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 700;
+  color: #17132A;
+  margin: 0;
+}
+h1 { font-size: 72px; line-height: 1.04; letter-spacing: -1px; }
+h2 { font-size: 56px; line-height: 1.06; letter-spacing: -0.5px; }
+h3 { font-size: 34px; line-height: 1.15; }
+p { margin: 0; }
+.kicker {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #3F1DA0;
+}
+.lede { font-size: 32px; line-height: 1.4; color: #5E5A6B; }
+.muted { color: #5E5A6B; }
+.small { font-size: 26px; line-height: 1.35; }
+.num { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* screen slides: copy on the left, phones on the right */
+.split { display: flex; gap: 64px; align-items: flex-start; }
+.copy { width: 560px; display: flex; flex-direction: column; gap: 32px; }
+.points { margin: 0; padding-left: 30px; font-size: 26px; line-height: 1.35; list-style-type: square; }
+.points li { margin-top: 18px; }
+.points li::marker { color: #6236E8; }
+.phones { display: flex; gap: 32px; }
+.shot { display: flex; flex-direction: column; gap: 14px; }
+.phone { width: 324px; height: 701px; border-radius: 30px; border: 2px solid #17132A; object-fit: cover; }
+.cap { font-size: 24px; color: #5E5A6B; }
+
+/* hairline columns */
+.cols { display: flex; gap: 48px; }
+.col { flex: 1; border-top: 2px solid #17132A; padding-top: 24px; display: flex; flex-direction: column; gap: 14px; }
+.col p { font-size: 26px; line-height: 1.38; color: #5E5A6B; }
+
+/* name reveal title slide */
+section.title-reveal { background: #17132A; justify-content: center; }
+section.title-reveal::after { content: ""; }
+.reveal-kicker { font-size: 26px; font-weight: 600; letter-spacing: 3px; color: #B9A3FF; }
+.reveal-intro { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 500; font-size: 64px; line-height: 1.1; color: #E9E2FF; margin-top: 56px; animation: reveal-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) 200ms both; }
+.reveal-name { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 300px; line-height: 1.0; letter-spacing: -8px; color: #FFFFFF; margin-top: 8px; }
+.reveal-bar { width: 360px; height: 16px; background: #6236E8; border-radius: 8px; margin-top: 24px; }
+.reveal-tag { font-size: 36px; line-height: 1.35; color: #FFFFFF; margin-top: 48px; width: 1200px; }
+.reveal-tag span { color: #FF6B57; }
+.title-reveal .fragment { opacity: 0; transform: translateY(48px); transition: opacity 700ms ease, transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.title-reveal .fragment.visible { opacity: 1; transform: translateY(0px); }
+@keyframes reveal-rise { from { opacity: 0; transform: translateY(32px); } to { opacity: 1; transform: translateY(0px); } }

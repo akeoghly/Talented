@@ -244,6 +244,13 @@
    "text": "Messaging",
    "kind": "title1",
    "maxW": 2270
+  },
+  "deck1": {
+   "kind": "link",
+   "x": 0,
+   "y": 7964,
+   "href": "https://claude.ai/artifact/GMAuk4ERgjKXZvhzFENdL1",
+   "linkKind": "slides"
   }
  },
  "designSystems": []
