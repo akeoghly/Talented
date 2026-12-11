@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Company: Post a casting, fee and usage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.k{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#5E5A6B}
+.q{font-size:15px;font-weight:600;margin:0 0 8px;padding:0}
+fieldset{margin:0;padding:0;border:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="CompanyCastings.dc.html" aria-label="Close" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #17132A">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </a>
+      <div style="flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px" aria-label="Step 3 of 5">
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+      </div>
+      <button type="button" style="min-height: 44px; border: 0; background: transparent; padding: 0; font-size: 15px; font-weight: 600; color: #5E5A6B">Save draft</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span class="k">Role 1 of 3 · Young dad, 30–40</span>
+      <h1 class="d" style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em">Fee and usage</h1>
+    </div>
+
+    <label style="display: flex; flex-direction: column; gap: 6px">
+      <span class="q" style="margin: 0">Fee, shown to talent up front</span>
+      <span style="height: 56px; padding: 0 14px; border-radius: 14px; background: #FFFFFF; border: 1.5px solid #17132A; display: flex; align-items: center; gap: 8px">
+        <span class="d" style="font-size: 22px; font-weight: 700; color: #5E5A6B">S$</span>
+        <input type="text" inputmode="numeric" value="1,500" class="d n" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 24px; font-weight: 700; color: #17132A">
+        <span style="font-size: 14px; font-weight: 600; color: #3B3648">per shoot day ▾</span>
+      </span>
+    </label>
+
+    <fieldset>
+      <legend class="q">Where the ad runs</legend>
+      <div style="display: flex; gap: 6px">
+        <sc-for list="{{ media }}" as="m" hint-placeholder-count="5">
+          <button type="button" onClick="{{ m.toggle }}" aria-pressed="{{ m.pressed }}" style="flex: 1; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 600; background: {{ m.bg }}; color: {{ m.fg }}; border: 1.5px solid {{ m.bd }}">{{ m.label }}</button>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend class="q">Territory</legend>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 13px; background: #EAE6DF">
+        <sc-for list="{{ terr }}" as="t" hint-placeholder-count="4">
+          <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="height: 40px; border: 0; border-radius: 10px; font-size: 14px; font-weight: 600; background: {{ t.bg }}; color: {{ t.fg }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend class="q">How long</legend>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 3px; border-radius: 13px; background: #EAE6DF">
+        <sc-for list="{{ dur }}" as="t" hint-placeholder-count="4">
+          <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.pressed }}" style="height: 40px; border: 0; border-radius: 10px; font-size: 14px; font-weight: 600; background: {{ t.bg }}; color: {{ t.fg }}">{{ t.label }}</button>
+        </sc-for>
+      </div>
+    </fieldset>
+
+    <label style="min-height: 56px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8; border-bottom: 1px solid #E3DFD8; cursor: pointer">
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 600">Category exclusivity</span>
+        <span style="font-size: 13px; color: #5E5A6B">No other telco ads while this runs</span>
+      </span>
+      <input type="checkbox" role="switch" checked="{{ excl }}" onChange="{{ flipExcl }}" style="width: 22px; height: 22px; margin: 0; accent-color: #6236E8">
+    </label>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 30px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12.5px; color: #5E5A6B">Talent will see</span>
+      <span class="n" style="font-size: 15px; font-weight: 600">{{ summary }}</span>
+    </div>
+    <a href="CompanyApplicants.dc.html" style="height: 52px; border-radius: 26px; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Next: who can apply</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { media: ['TV', 'Online'], terr: 'Singapore', dur: '12 mo', excl: true };
+  }
+  renderVals() {
+    const s = this.state;
+    const media = ['TV', 'Online', 'Social', 'Outdoor', 'Print'].map((label) => {
+      const on = s.media.includes(label);
+      return {
+        label, pressed: on ? 'true' : 'false',
+        bg: on ? '#17132A' : '#FFFFFF', fg: on ? '#FFFFFF' : '#17132A', bd: on ? '#17132A' : '#E3DFD8',
+        toggle: () => this.setState({ media: on ? s.media.filter((x) => x !== label) : s.media.concat(label) })
+      };
+    });
+    const seg = (key, opts) => opts.map((label) => {
+      const on = s[key] === label;
+      return { label, pressed: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#17132A' : '#5E5A6B', pick: () => this.setState({ [key]: label }) };
+    });
+    const parts = ['S$1,500 a day', s.media.length ? s.media.join(' + ') : 'choose media', s.terr === 'Singapore' ? 'SG' : s.terr, s.dur];
+    return {
+      media,
+      terr: seg('terr', ['Singapore', 'SEA', 'Asia', 'Global']),
+      dur: seg('dur', ['3 mo', '6 mo', '12 mo', '24 mo']),
+      excl: s.excl,
+      flipExcl: () => this.setState({ excl: !s.excl }),
+      summary: parts.join(' · ') + (s.excl ? ' · exclusive' : '')
+    };
+  }
+}
+</script>
+</body>
+</html>

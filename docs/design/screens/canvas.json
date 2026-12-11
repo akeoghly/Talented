@@ -1,0 +1,164 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-11T07:00:00Z"
+ },
+ "title": "Talented app UI design",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Welcome \u00b7 choose how you'll use it",
+   "is_interactive": true
+  },
+  "TalentSetup.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Talent onboarding \u00b7 step 2 of 4",
+   "is_interactive": true
+  },
+  "TalentFeed.dc.html": {
+   "x": 0,
+   "y": 1200,
+   "w": 390,
+   "h": 844,
+   "title": "Talent \u00b7 Castings",
+   "is_interactive": true
+  },
+  "TalentCasting.dc.html": {
+   "x": 470,
+   "y": 1200,
+   "w": 390,
+   "h": 1280,
+   "title": "Talent \u00b7 Casting detail (full scroll)",
+   "is_interactive": true
+  },
+  "TalentApply.dc.html": {
+   "x": 940,
+   "y": 1200,
+   "w": 390,
+   "h": 844,
+   "title": "Talent \u00b7 Apply",
+   "is_interactive": true
+  },
+  "TalentApplied.dc.html": {
+   "x": 1410,
+   "y": 1200,
+   "w": 390,
+   "h": 844,
+   "title": "Talent \u00b7 My applications",
+   "is_interactive": true
+  },
+  "TalentProfile.dc.html": {
+   "x": 1880,
+   "y": 1200,
+   "w": 390,
+   "h": 1400,
+   "title": "Talent \u00b7 Profile = comp card (full scroll)",
+   "is_interactive": true
+  },
+  "AgencyHome.dc.html": {
+   "x": 0,
+   "y": 3000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Today",
+   "is_interactive": true
+  },
+  "AgencySubmit.dc.html": {
+   "x": 470,
+   "y": 3000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Submit roster to a casting",
+   "is_interactive": true
+  },
+  "AgencyScout.dc.html": {
+   "x": 940,
+   "y": 3000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Scout new talent",
+   "is_interactive": true
+  },
+  "CompanyCastings.dc.html": {
+   "x": 0,
+   "y": 4200,
+   "w": 390,
+   "h": 844,
+   "title": "Company \u00b7 My castings",
+   "is_interactive": true
+  },
+  "CompanyPost.dc.html": {
+   "x": 470,
+   "y": 4200,
+   "w": 390,
+   "h": 844,
+   "title": "Company \u00b7 Post a casting, step 3 of 5",
+   "is_interactive": true
+  },
+  "CompanyApplicants.dc.html": {
+   "x": 940,
+   "y": 4200,
+   "w": 390,
+   "h": 844,
+   "title": "Company \u00b7 Review applicants",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "TalentSetup.dc.html",
+  "TalentFeed.dc.html",
+  "TalentCasting.dc.html",
+  "TalentApply.dc.html",
+  "TalentApplied.dc.html",
+  "TalentProfile.dc.html",
+  "AgencyHome.dc.html",
+  "AgencySubmit.dc.html",
+  "AgencyScout.dc.html",
+  "CompanyCastings.dc.html",
+  "CompanyPost.dc.html",
+  "CompanyApplicants.dc.html"
+ ],
+ "notes": {
+  "start": {
+   "x": 0,
+   "y": -260,
+   "text": "Start",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "talent": {
+   "x": 0,
+   "y": 940,
+   "text": "Talent",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "agency": {
+   "x": 0,
+   "y": 2740,
+   "text": "Agency",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "company": {
+   "x": 0,
+   "y": 3940,
+   "text": "Company (posting jobs)",
+   "kind": "title1",
+   "maxW": 2270
+  }
+ },
+ "designSystems": []
+}

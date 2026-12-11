@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talent: Apply</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.k{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#5E5A6B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #3B3648; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="position: absolute; left: 0; right: 0; top: 52px; bottom: 0; background: #F5F3EF; border-radius: 22px 22px 0 0; display: flex; flex-direction: column">
+    <div style="padding: 8px 20px 0; display: flex; flex-direction: column; gap: 14px">
+      <div style="width: 40px; height: 5px; border-radius: 3px; background: #CFC9C0; align-self: center"></div>
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span class="k">Telco TVC · S$1,500</span>
+          <h1 class="d" style="margin: 0; font-size: 26px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em">Apply as Young dad</h1>
+        </div>
+        <a href="TalentCasting.dc.html" aria-label="Close" style="width: 44px; height: 44px; margin: -6px -10px 0 0; display: flex; align-items: center; justify-content: center; color: #17132A">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </a>
+      </div>
+
+      <div style="padding: 12px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; gap: 12px; align-items: center">
+        <div style="display: flex; gap: 4px; flex: none">
+          <svg width="48" height="62" viewBox="0 0 100 130" style="border-radius: 8px" aria-hidden="true"><rect width="100" height="130" fill="#D8CEF5"/><circle cx="50" cy="52" r="20" fill="#B6A6EA"/><path d="M12 130c3-28 18-42 38-42s35 14 38 42z" fill="#B6A6EA"/></svg>
+          <svg width="48" height="62" viewBox="0 0 100 130" style="border-radius: 8px" aria-hidden="true"><rect width="100" height="130" fill="#D9CFC4"/><circle cx="50" cy="40" r="14" fill="#BFAF9F"/><path d="M26 130l4-70c2-8 8-12 20-12s18 4 20 12l4 70z" fill="#BFAF9F"/></svg>
+          <svg width="48" height="62" viewBox="0 0 100 130" style="border-radius: 8px" aria-hidden="true"><rect width="100" height="130" fill="#CFD8CC"/><circle cx="56" cy="54" r="21" fill="#AEBDA9"/><path d="M16 130c3-28 20-42 40-42s32 14 36 42z" fill="#AEBDA9"/></svg>
+        </div>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <span style="font-size: 12.5px; color: #5E5A6B">They'll see your profile</span>
+          <span style="font-size: 16px; font-weight: 600">Daniel Lim</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B">32–38 · 178 cm · EN, 中文</span>
+        </div>
+        <a href="TalentProfile.dc.html" style="font-size: 14px; font-weight: 600; min-height: 44px; display: flex; align-items: center">Edit</a>
+      </div>
+
+      <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px">
+        <legend style="padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 600; line-height: 1.35">Have you been in a telco ad in the last 12 months?</legend>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <button type="button" onClick="{{ pickYes }}" aria-pressed="{{ yesPressed }}" style="height: 46px; border-radius: 12px; font-size: 15px; font-weight: 600; background: {{ yesBg }}; color: {{ yesFg }}; border: 1.5px solid {{ yesBd }}">Yes</button>
+          <button type="button" onClick="{{ pickNo }}" aria-pressed="{{ noPressed }}" style="height: 46px; border-radius: 12px; font-size: 15px; font-weight: 600; background: {{ noBg }}; color: {{ noFg }}; border: 1.5px solid {{ noBd }}">No</button>
+        </div>
+      </fieldset>
+
+      <div style="display: flex; flex-direction: column">
+        <div style="font-size: 15px; font-weight: 600; margin-bottom: 4px">Confirm you can make it</div>
+        <sc-for list="{{ dates }}" as="d" hint-placeholder-count="3">
+          <label style="min-height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3DFD8; font-size: 15px; cursor: pointer">
+            <input type="checkbox" checked="{{ d.on }}" onChange="{{ d.toggle }}" style="width: 22px; height: 22px; accent-color: #6236E8; margin: 0">
+            <span style="flex: 1">{{ d.what }}</span>
+            <span class="n" style="color: #5E5A6B">{{ d.when }}</span>
+          </label>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; gap: 10px">
+        <button type="button" style="flex: 1; height: 48px; border-radius: 24px; border: 1.5px solid #17132A; background: transparent; color: #17132A; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>
+          Record self-tape
+        </button>
+        <button type="button" style="height: 48px; padding: 0 16px; border-radius: 24px; border: 1.5px solid #DAD5CC; background: transparent; color: #17132A; font-size: 15px; font-weight: 600">Upload</button>
+      </div>
+    </div>
+
+    <div style="margin-top: auto; padding: 12px 20px 30px; border-top: 1px solid #E3DFD8; background: #FFFFFF; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 13px; line-height: 1.4; color: #5E5A6B">Starlight Talent, your agency, gets a copy and handles the fee.</span>
+      <a href="TalentApplied.dc.html" style="height: 52px; border-radius: 26px; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Send application</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { answer: 'no', dates: [true, true, false] };
+  }
+  renderVals() {
+    const sel = (on) => on ? { bg: '#17132A', fg: '#FFFFFF', bd: '#17132A' } : { bg: '#FFFFFF', fg: '#17132A', bd: '#E3DFD8' };
+    const y = sel(this.state.answer === 'yes'), n = sel(this.state.answer === 'no');
+    const D = [['Fitting', 'Fri 10 Jan'], ['Shoot', 'Mon 13 Jan'], ['Casting, in person', 'Thu 9 Jan']];
+    const dates = D.map(([what, when], i) => ({
+      what, when, on: this.state.dates[i],
+      toggle: () => { const d = this.state.dates.slice(); d[i] = !d[i]; this.setState({ dates: d }); }
+    }));
+    return {
+      dates,
+      pickYes: () => this.setState({ answer: 'yes' }), pickNo: () => this.setState({ answer: 'no' }),
+      yesBg: y.bg, yesFg: y.fg, yesBd: y.bd, yesPressed: this.state.answer === 'yes' ? 'true' : 'false',
+      noBg: n.bg, noFg: n.fg, noBd: n.bd, noPressed: this.state.answer === 'no' ? 'true' : 'false'
+    };
+  }
+}
+</script>
+</body>
+</html>

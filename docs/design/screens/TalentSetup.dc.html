@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talent onboarding: work types</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 24px 0; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #17132A">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <div style="flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px" aria-label="Step 2 of 4">
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #6236E8"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+        <div style="height: 4px; border-radius: 2px; background: #DAD5CC"></div>
+      </div>
+      <a href="TalentFeed.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600; color: #5E5A6B">Skip</a>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <h1 class="d" style="margin: 0; font-size: 28px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em">What work do you want?</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.4; color: #5E5A6B">Pick all that apply. We match castings to these.</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="8">
+        <button type="button" onClick="{{ k.toggle }}" aria-pressed="{{ k.pressed }}" style="min-height: 68px; padding: 11px 12px; border-radius: 14px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; background: {{ k.bg }}; color: {{ k.fg }}; border: 1.5px solid {{ k.bd }}">
+          <span style="display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; line-height: 1.2">
+            {{ k.title }}
+            <sc-if value="{{ k.on }}" hint-placeholder-val="{{ false }}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+            </sc-if>
+          </span>
+          <span style="font-size: 12.5px; line-height: 1.3; opacity: 0.85">{{ k.ex }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 13px; font-weight: 600; color: #5E5A6B">Languages you can perform in</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{ langs }}" as="l" hint-placeholder-count="7">
+          <button type="button" onClick="{{ l.toggle }}" aria-pressed="{{ l.pressed }}" style="min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600; background: {{ l.bg }}; color: {{ l.fg }}; border: 1.5px solid {{ l.bd }}">{{ l.name }}</button>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 24px 30px; background: #F5F3EF; border-top: 1px solid #E3DFD8; display: flex; align-items: center; gap: 16px">
+    <span style="font-size: 14px; color: #5E5A6B; flex: 1">{{ countLabel }}</span>
+    <a href="TalentFeed.dc.html" style="height: 52px; padding: 0 28px; border-radius: 26px; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center">Continue</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { kinds: ['tvc', 'model', 'amb'], langs: ['English', 'Mandarin'] };
+  }
+  renderVals() {
+    const K = [
+      ['tvc', 'Ads & TVC acting', 'TV and online commercials'],
+      ['model', 'Modelling', 'Print, e-commerce, lookbooks'],
+      ['vo', 'Voice-over', 'Radio, video, in-store'],
+      ['host', 'Hosting & emcee', 'Events and livestreams'],
+      ['amb', 'Brand ambassador', 'Roadshows and activations'],
+      ['kol', 'Content creator', 'Paid social campaigns'],
+      ['parts', 'Parts modelling', 'Hands, feet, hair'],
+      ['extra', 'Extras', 'Background roles']
+    ];
+    const look = (on, c) => on ? { bg: c, fg: '#FFFFFF', bd: c } : { bg: '#FFFFFF', fg: '#17132A', bd: '#E3DFD8' };
+    const flip = (key, id) => () => {
+      const cur = this.state[key];
+      this.setState({ [key]: cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat(id) });
+    };
+    const kinds = K.map(([id, title, ex]) => {
+      const on = this.state.kinds.includes(id);
+      return { title, ex, on, pressed: on ? 'true' : 'false', ...look(on, '#6236E8'), toggle: flip('kinds', id) };
+    });
+    const langs = ['English', 'Mandarin', 'Malay', 'Tamil', 'Hokkien', 'Cantonese', '+ Other'].map((name) => {
+      const on = this.state.langs.includes(name);
+      return { name, pressed: on ? 'true' : 'false', ...look(on, '#17132A'), toggle: flip('langs', name) };
+    });
+    const n = this.state.kinds.length;
+    return { kinds, langs, countLabel: n === 1 ? '1 type of work' : n + ' types of work' };
+  }
+}
+</script>
+</body>
+</html>

@@ -8,4 +8,4 @@ A mobile-first marketplace in Singapore connecting advertising talent with talen
 
 Docs:
 - [docs/PLAN.md](docs/PLAN.md): full product and technical plan
-- [docs/brand/colour-options.html](docs/brand/colour-options.html): purple brand directions ([screenshot](docs/brand/colour-options.png))
+- [docs/design/](docs/design/): UI designs for talent, agency and company screens

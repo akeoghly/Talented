@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Submit to casting</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.k{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#5E5A6B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 12px 0; display: flex; align-items: center; gap: 4px">
+    <a href="AgencyHome.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #17132A">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <span style="font-size: 16px; font-weight: 600">Submit to casting</span>
+  </div>
+
+  <div style="margin: 8px 20px 0; padding: 16px; border-radius: 16px; background: #17132A; color: #FFFFFF; display: flex; flex-direction: column; gap: 6px">
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #B9A3FF">Bank TVC · Agencies and direct</span>
+    <span class="d" style="font-size: 22px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em">Young professional, 25–32</span>
+    <span class="n" style="font-size: 14px; color: #CFC9DD">S$1,800 · shoot 14–15 Jan · closes in 2 days</span>
+  </div>
+
+  <div style="padding: 18px 20px 4px; display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 14px; color: #5E5A6B"><b style="color: #17132A">7 of 42</b> on your roster fit</span>
+    <a href="AgencySubmit.dc.html" style="font-size: 14px; font-weight: 600; min-height: 44px; display: flex; align-items: center">Show all</a>
+  </div>
+
+  <div style="padding: 0 20px; display: flex; flex-direction: column">
+    <div style="min-height: 76px; padding: 8px 0; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8">
+      <svg width="46" height="58" viewBox="0 0 100 125" style="border-radius: 8px; flex: none" aria-hidden="true"><rect width="100" height="125" fill="#EBCFC8"/><circle cx="50" cy="50" r="20" fill="#D4ABA0"/><path d="M12 125c3-26 18-40 38-40s35 14 38 40z" fill="#D4ABA0"/></svg>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 15px; font-weight: 600">Mei Lin Tan</span>
+        <span style="font-size: 13px; color: #3F1DA0; font-weight: 600">Applied herself · linked to you</span>
+      </div>
+      <span style="font-size: 13px; color: #5E5A6B; padding-right: 4px">Included</span>
+    </div>
+    <sc-for list="{{ people }}" as="p" hint-placeholder-count="5">
+      <label style="min-height: 76px; padding: 8px 0; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8; cursor: pointer">
+        <svg width="46" height="58" viewBox="0 0 100 125" style="border-radius: 8px; flex: none" aria-hidden="true"><rect width="100" height="125" fill="{{ p.bg }}"/><circle cx="50" cy="50" r="20" fill="{{ p.fg }}"/><path d="M12 125c3-26 18-40 38-40s35 14 38 40z" fill="{{ p.fg }}"/></svg>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <span style="font-size: 15px; font-weight: 600">{{ p.name }}</span>
+          <span class="n" style="font-size: 13px; color: #5E5A6B">{{ p.stats }}</span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: {{ p.availColor }}"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{ p.dot }}"></span>{{ p.avail }}</span>
+        </div>
+        <input type="checkbox" checked="{{ p.on }}" onChange="{{ p.toggle }}" aria-label="Select {{ p.name }}" style="width: 24px; height: 24px; margin: 0 4px 0 0; accent-color: #6236E8">
+      </label>
+    </sc-for>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 30px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px">
+    <label style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 13px; color: #5E5A6B">Note to the casting team (optional)</span>
+      <input type="text" placeholder="e.g. Arjun did the 2024 bank campaign" style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #DAD5CC; background: #F5F3EF; font: inherit; font-size: 15px; color: #17132A">
+    </label>
+    <button type="button" style="height: 52px; border-radius: 26px; border: 0; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ cta }}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { sel: ['arjun', 'chloe'] };
+  }
+  renderVals() {
+    const P = [
+      ['arjun', 'Arjun Nair', '29 · 176 cm · EN, Tamil', 'free', '#CBD0D8', '#A9B0BC'],
+      ['chloe', 'Chloe Ng', '26 · 163 cm · EN, 中文', 'free', '#D8CEF5', '#B6A6EA'],
+      ['hafiz', 'Hafiz Rahman', '31 · 174 cm · EN, Malay', 'clash', '#E5D3AE', '#CDB27E'],
+      ['priya', 'Priya Menon', '27 · 160 cm · EN, Tamil', 'unknown', '#CFD8CC', '#AEBDA9']
+    ];
+    const A = {
+      free: { avail: 'Free on both shoot days', availColor: '#3F1DA0', dot: '#6236E8' },
+      clash: { avail: 'Booked on 15 Jan', availColor: '#17132A', dot: '#FF6B57' },
+      unknown: { avail: 'Calendar not updated', availColor: '#5E5A6B', dot: '#B5AFA6' }
+    };
+    const people = P.map(([id, name, stats, a, bg, fg]) => ({
+      name, stats, bg, fg, ...A[a],
+      on: this.state.sel.includes(id),
+      toggle: () => {
+        const s = this.state.sel;
+        this.setState({ sel: s.includes(id) ? s.filter((x) => x !== id) : s.concat(id) });
+      }
+    }));
+    const n = this.state.sel.length;
+    return { people, cta: n === 0 ? 'Select talent to submit' : 'Submit ' + n + ' talent' };
+  }
+}
+</script>
+</body>
+</html>

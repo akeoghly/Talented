@@ -15,7 +15,11 @@
 | 3 | Direct applications vs agency-only | **Recommended: the job poster chooses per role, default "open to all", with agency protection** (see §4.5) |
 | 4 | Payments | **Connect only.** No money moves through the platform. Bookings are recorded (fee, dates, usage) but paid off-platform |
 | 5 | Name | "Talented" is a placeholder |
-| 6 | Brand colour | **Purple.** Three directions in [`brand/colour-options.html`](brand/colour-options.html); recommended **A · Royal Violet** (§12) |
+| 6 | Brand colour | **Royal Violet** `#6236E8` with a coral accent (§12) |
+| 7 | Minimum age | **18+ only at launch.** No child or teen talent, no guardian accounts for now |
+| 8 | Build | **In-house team** |
+| 9 | Design partners | **Yes:** agencies/casting contacts are available for interviews and beta |
+| 10 | UI | Designed before coding: [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg), with a copy of the screens in [`design/screens/`](design/screens/) |
 
 ## 1. Goals
 
@@ -61,7 +65,7 @@
 | **Talent** | Commercial actors, models (fashion, commercial, parts/hands), voice-over artists, presenters/emcees, brand ambassadors & roadshow promoters, KOLs/influencers, extras | Profile & comp card, be found by agencies, find & apply for castings, manage availability, chat |
 | **Agency** (multi-user org) | Talent and model agencies, KOL management agencies | Verified agency page, scouting, representation offers, roster, submit talent, team seats |
 | **Company** (multi-user org) | Creative/ad agencies, production houses, casting directors, brands' marketing teams, event & activation agencies | Post castings, review applicants & submissions, shortlist, request self-tapes, record bookings |
-| **Guardian** | Parent/guardian of talent under 18 (child talent is common in ads) | Manage the child's profile, receive all messages/offers, approve bookings |
+| ~~Guardian~~ | Deferred: launch is 18+ only | Add later if child talent is introduced (guardian-managed profiles) |
 | **Admin** (internal) | Your team | Verification, moderation, reports, support, analytics |
 
 One person can have several roles (e.g. a model who is also a booker at an agency): one **User** account with **memberships** in orgs, an optional talent profile, and a role switcher in the app.
@@ -102,7 +106,7 @@ Job posting is built around how advertising castings actually work:
 - Team members.
 
 ### 4.4 Shared
-- **Messaging** in threads tied to a job or representation; attachments; read receipts; block/report. Messages to under-18s go to/through the guardian.
+- **Messaging** in threads tied to a job or representation; attachments; read receipts; block/report. Users must be 18+ at launch (date of birth at sign-up, confirmed by Singpass where used).
 - **Notifications** (§7).
 - **Search** for jobs, talent, agencies.
 - **Account**: settings, privacy, in-app account deletion (required by Apple), data export (PDPA access request).
@@ -134,7 +138,7 @@ Trust is a feature, not an afterthought: talent scams (fake agencies, "portfolio
 
 ### 5.2 Safety
 - **No-fee policy**: organisations may not charge talent to join, be listed or apply. Messages mentioning upfront fees, "portfolio shoot" payments, deposits or off-platform payment trigger warnings and review.
-- **Minors**: child talent is common in ads. Under 18s have **guardian-managed** profiles (the guardian is the account holder or must link and consent); visible only to verified orgs; messages go to the guardian; guardian approves bookings. Check MOM rules on employing children and young persons and get advice on contract capacity for under-21s.
+- **Age**: **18+ only at launch.** Age gate at sign-up; Singpass/Myinfo confirms age when used. Child talent is common in ads, so a later phase may add guardian-managed profiles (guardian as account holder, messages and bookings through them); check MOM rules on children and young persons first. Ask your lawyer whether 18–20-year-olds need anything extra for contracts, since the age of majority in Singapore is 21.
 - **UGC moderation**: automated image/video screening plus a human report queue. Apple and Google require **report, block and content filtering** for apps with user content.
 - **Privacy controls**: per-field visibility, region not address, optional watermark on portfolio images.
 
@@ -218,14 +222,14 @@ talented/
 ## 8. Data model (first draft)
 
 ```
-User (id, email, phone, name, dob, singpass_verified, guardian_of[], created_at)
+User (id, email, phone, name, dob, singpass_verified, created_at)
 Device (user_id, platform, push_token, last_seen)
 
 Category (id, slug, name, parent_id, active)   -- configurable: advertising first, more later
 TalentProfile (user_id, stage_name, categories[], bio, region, playing_age_min/max,
                work_eligibility[citizen|pr|work_pass|needs_pass], languages[{lang, level}],
                attributes jsonb (+ per-field visibility), skills[], social_handles[{platform, handle, followers}],
-               open_to_representation, open_to_direct, visibility, is_minor, guardian_id)
+               open_to_representation, open_to_direct, visibility)
 MediaAsset (owner_id, type[photo|video|audio|doc], url, mux_id, sort, moderation_status)
 PastCampaign (talent_id, brand, medium, year, role)
 
@@ -272,7 +276,7 @@ Launch tactic: **free for agencies and companies for the first months** in excha
 - Sign in with Apple; in-app account deletion.
 - UGC: report, block, moderation, terms, contact details.
 - App Store privacy labels and Google Play Data Safety form, consistent with your PDPA notice.
-- Age rating (likely 12+/Teen, with UGC & messaging); guardian flows for minors.
+- Age rating (likely 17+/Mature given 18+ users, UGC and messaging); 18+ age gate.
 - Camera, microphone, photo library and push permission explanations.
 - Demo accounts for App Review for each role, with seeded data.
 
@@ -292,34 +296,38 @@ Flows to prototype first:
 
 ## 12. Brand & design
 
-**Brand colour: purple.** Three directions are mocked up in [`docs/brand/colour-options.html`](brand/colour-options.html) (screenshot: [`colour-options.png`](brand/colour-options.png)).
+**Brand colour: Royal Violet.** UI designs for all three user types are in the [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg) (a copy of each screen's source is in [`design/screens/`](design/screens/)).
 
-| Option | Primary | Dark mode | Accent | Feel |
-|---|---|---|---|---|
-| **A · Royal Violet** (recommended) | `#6236E8` (6.5:1 with white text) | `#A98BFF` | Coral `#FF6B57` | Confident, trustworthy, creative |
-| B · Electric Grape | `#7C3AED` (5.7:1) | `#B48CFF` | Mint `#2EC4A0` | Playful, creator/social |
-| C · Deep Plum | `#5B1F7A` (10.9:1) | `#D3A6EE` | Gold `#E8B04B` | Premium, fashion/editorial |
-
-Recommended token scale (Option A):
+**Visual direction: "call sheet".** Built around how casting info is actually read: fees, dates and usage terms in big, scannable type; thin dividers instead of floating cards; flat blocks of violet, ink and coral instead of gradients; photos do the talking (placeholders in the mock-ups).
 
 | Token | Hex | Use |
 |---|---|---|
 | primary/50 | `#F4F0FF` | Tinted backgrounds |
-| primary/100 | `#E9E2FF` | Chips, selected rows |
-| primary/200 | `#D4C6FF` | Borders on tinted surfaces, dark-mode chip text |
-| primary/300 | `#B9A3FF` | Illustrations |
-| primary/400 | `#9C7DFF` | Dark-mode accents |
-| primary/500 | `#7F57F5` | Hover states, large graphics |
-| **primary/600** | **`#6236E8`** | **Buttons, links, active tab (light mode)** |
-| primary/700 | `#5226CC` | Pressed state |
-| primary/800 | `#3F1DA0` | Text on tinted chips |
-| primary/900 | `#2B1470` | Headers on light tints |
-| ink/950 | `#1B1530` | Body text; base of dark mode |
-| dark/bg | `#120E1F` | Dark-mode background |
-| dark/primary | `#A98BFF` | Buttons & links in dark mode (dark text on it) |
-| accent/coral | `#FF6B57` | Celebratory status ("Shortlisted", "Booked"); always with dark text |
+| primary/100 | `#E9E2FF` | Text on violet blocks, light chips |
+| primary/300 | `#B9A3FF` | Labels on ink blocks |
+| **primary/600** | **`#6236E8`** | **Primary buttons, links, active tab, progress** |
+| primary/800 | `#3F1DA0` | "Fits you" text, links on paper |
+| ink | `#17132A` | Body text, secondary buttons, dark blocks |
+| paper | `#F5F3EF` | App background |
+| surface | `#FFFFFF` | Sheets, bottom bars, inputs |
+| line | `#E3DFD8` | Dividers |
+| muted | `#5E5A6B` | Secondary text (6:1 on paper) |
+| coral | `#FF6B57` | Urgency dots, "Shortlisted", "New"; always with ink text |
+| dark/primary | `#A98BFF` | Primary in dark mode (dark text on it) |
 
-Rules: white text only on 600 and darker; status colours always carry a label, not colour alone; support system dark mode from day one. Typography: a clean sans (e.g. Inter or a licensed brand font) with good Chinese fallback.
+Type: **Bricolage Grotesque** (headings, fees) and **Instrument Sans** (UI text), both free Google Fonts; tabular numbers for money and dates.
+
+Rules: white text only on primary/600 or darker; one primary action per screen; touch targets 44 px or more; status never shown by colour alone; dark mode planned from day one.
+
+### Key UX decisions in the designs
+- **Action first.** Each role's home leads with what needs a reply (callback to confirm, self-tape due, direct application to handle), then new opportunities.
+- **Decision facts on every casting card**: fee, shoot date, usage and location, plus why it fits you, checked against your calendar.
+- **Apply shows exactly what gets sent** and asks only what the casting needs (screening question, date confirmations, optional self-tape).
+- **No ghosting**: every application moves through visible stages to an outcome.
+- **Agency protection is visible**: a talent's direct application shows as "linked to you" for the agency and the casting team.
+- **Availability at submission time**: agencies see who's free on the shoot dates before submitting.
+- **Casting posts use structured usage terms** (media, territory, duration, exclusivity) with a live "Talent will see" summary.
+- **Visual review**: photo grid with one-tap shortlist, then a client approval link.
 
 ## 13. Roadmap
 
@@ -327,13 +335,13 @@ Rules: white text only on 600 and darker; status colours always carry a label, n
 |---|---|---|
 | **0. Discovery & design** | 3–5 weeks | Interviews in Singapore with ~6 talent (agency and freelance), ~5 agencies, ~5 casting directors / production houses / creative agencies; study how castings run in WhatsApp/Telegram groups today; choose brand direction; clickable Figma prototype of the 6 flows; Singapore legal review (§5.3); company registration and store accounts |
 | **1. MVP** | 4–6 months | Native apps (all roles), API, auth, profiles & comp cards, job posting with usage terms, applications, representation with agency protection, submissions, packages, shortlists, booking records, messaging, push + email, org verification (UEN), reporting & moderation, admin console, mobile web, desktop intro site |
-| **Beta** | 4–6 weeks | TestFlight + Play closed testing with 5–10 partner agencies and a handful of production houses/creative agencies |
+| **Beta** | 4–6 weeks | TestFlight + Play closed testing with your design-partner agencies (5–10) and a handful of production houses/creative agencies |
 | **Launch** | — | Store release in Singapore; desktop site; outreach to agencies, casting directors, ad schools, and talent communities |
 | **1.5** | +1–2 months | Singpass/Myinfo verification, client shortlist approval links, interface polish from beta |
 | **2. Growth** | +3–4 months | WhatsApp notifications for mobile web users, self-tape recorder with sides, callback/fitting scheduling, recommendations, org analytics, Chinese UI, more talent categories (film/TV, events, music) |
 | **3. Expand** | ongoing | Malaysia/regional markets (usage territories already modelled), optional payments (Stripe Connect / PayNow) if users ask, desktop tools for heavy casting users, AI-assisted tagging & matching |
 
-**Indicative MVP team:** 1 product designer, 2 React Native engineers, 1–2 back-end engineers, 1 web engineer (can overlap), part-time QA, founder/PM, part-time legal and trust & safety ops (verification reviews).
+**Indicative MVP team (in-house):** 1 product designer, 2 React Native engineers, 1–2 back-end engineers, 1 web engineer (can overlap), part-time QA, founder/PM, part-time legal and trust & safety ops (verification reviews).
 
 ## 14. Success metrics
 - Talent: profile completion, applications per active talent, % receiving an outcome (no ghosting), % shortlisted.
@@ -342,14 +350,12 @@ Rules: white text only on 600 and darker; status colours always carry a label, n
 - Platform: share of SG ad castings posted on the platform vs only in chat groups, D7/D30 retention, push opt-in, mobile-web → app installs, reports per 1k messages, % verified orgs.
 
 ## 15. Remaining open questions
-1. Which purple direction (A, B or C)?
-2. Final name and domain (check ACRA, trademark with IPOS, App Store/Play name availability, social handles).
-3. Will under-18 (child) talent be in the MVP, or added after launch once guardian flows are proven?
-4. Build in-house or with an agency; budget and target launch date.
-5. Partner agencies or casting directors you already know who could be design partners and beta users.
+1. Final name and domain (check ACRA, trademark with IPOS, App Store/Play name availability, social handles).
+2. Budget and target launch date for the in-house team.
+3. Which design partners to interview first, and when.
 
 ## 16. Next steps
-1. Pick a colour direction and confirm the direct-application approach (§4.5).
+1. Review the UI designs; test them with design partners as a clickable prototype.
 2. Book a Singapore lawyer for the §5.3 review; incorporate (if not already) and apply for D‑U‑N‑S, Apple and Google developer accounts.
 3. Run discovery interviews; build the Figma prototype.
 4. Set up the monorepo skeleton (Expo, Next.js, API, shared packages, design tokens), CI and EAS builds.
