@@ -90,7 +90,8 @@ One person can have several roles (e.g. a model who is also a booker at an agenc
 - Agency page with logo, about, divisions (commercial, fashion, kids, KOL), **UEN** and verification badge (§5).
 - **Scouting search** on every profile field (including languages, playing age, work eligibility), keyword search, saved searches with alerts.
 - **Representation offers** (message + key terms summary; the contract itself is signed off-platform).
-- **Roster management**: divisions, internal notes, availability overview, **packages** (curated sets of talent with comp cards, shareable via link to clients, including non-users).
+- **Roster management**: divisions, a week-at-a-glance availability strip per talent (booked / on hold / free / not set), one-tap "nudge" for talent whose calendars are out of date, private agent notes, and each talent's live castings in one place.
+- **Packages**: curated sets of talent sent to a client as a link that opens in any browser with no account. The agency chooses what's shown (photos, sizes, reels, rates); talent contact details are never shown; the link expires and the agency sees when it's opened.
 - **Submit talent to a role** (one or many at once) with pitch notes and quoted fee.
 - **Post castings for clients** (when a company briefs the agency directly). Same posting flow as companies, plus:
   - **Client name**, shown or hidden ("a skincare brand"), and client category for exclusivity.
@@ -115,7 +116,11 @@ Job posting is built around how advertising castings actually work:
 - Team members.
 
 ### 4.4 Shared
-- **Messaging** in threads tied to a job or representation; attachments; read receipts; block/report. Users must be 18+ at launch (date of birth at sign-up, confirmed by Singpass where used).
+- **Messaging** in threads tied to a casting, representation or package; attachments; read receipts; block/report. Users must be 18+ at launch (date of birth at sign-up, confirmed by Singpass where used).
+  - **Status changes appear in the thread** (applied, shortlisted, booked), and invites are **action cards** (confirm a callback, suggest another time); the exact address is only shared once the talent confirms.
+  - **A represented talent's agency is in the conversation**, and a banner says so.
+  - **Messages asking talent for money** (portfolio fees, deposits, off-platform payment) are held back with an explanation and a report option.
+  - The agency inbox filters by *needs reply*, *clients* and *talent*, and each thread shows which talent it's about.
 - **Notifications** (§7).
 - **Search** for jobs, talent, agencies.
 - **Account**: settings, privacy, in-app account deletion (required by Apple), data export (PDPA access request).
