@@ -1,293 +1,356 @@
-# Talented — Product & Technical Plan
+# Talented: Product & Technical Plan
 
-> Working name: **Talented**. A marketplace that connects **talent** (actors, models, dancers, musicians, presenters, creators, voice artists, etc.) with **talent agencies**, and lets **companies** (casting directors, brands, production companies, event organisers) post jobs.
+> **Talented** is a working name and may change; keep the name in config and design tokens so a rebrand is cheap.
+>
+> A mobile marketplace in **Singapore** that connects **advertising talent** (actors, models, voice artists, presenters, emcees, brand ambassadors, KOLs/influencers, extras) with **talent agencies**, and lets **companies** (creative agencies, production houses, casting directors, brands) post jobs. Further talent categories (film/TV, music, events, sports) are added later.
 
 ---
 
+## 0. Decisions so far
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Launch market | **Singapore** (SGD, English-first, Singapore law) |
+| 2 | Talent categories | **Advertising** first; the data model treats categories as configurable so more can be added without a rebuild |
+| 3 | Direct applications vs agency-only | **Recommended: the job poster chooses per role, default "open to all", with agency protection** (see §4.5) |
+| 4 | Payments | **Connect only.** No money moves through the platform. Bookings are recorded (fee, dates, usage) but paid off-platform |
+| 5 | Name | "Talented" is a placeholder |
+| 6 | Brand colour | **Purple.** Three directions in [`brand/colour-options.html`](brand/colour-options.html); recommended **A · Royal Violet** (§12) |
+
 ## 1. Goals
 
-1. Make it easy for talent to be **discovered** by reputable agencies and to **apply** for paid work.
-2. Give agencies a fast way to **scout, sign and manage** a roster, and to **submit** their talent to jobs.
-3. Give companies a simple way to **post jobs**, receive applications and agency submissions, and **shortlist / book** people.
-4. Build trust in an industry known for scams (fake agencies, upfront fees) through **verification** and safe messaging.
+1. Talent: be **discovered** by reputable agencies and **apply** for paid advertising work in a few taps.
+2. Agencies: **scout, sign and manage** a roster, and **submit** talent to jobs quickly.
+3. Companies: **post a casting** in minutes, get relevant applicants and agency submissions, **shortlist and book**.
+4. **Trust**: verified organisations, no-fee policy for talent, safe messaging.
+5. **Replace the WhatsApp/Telegram casting groups** that much of Singapore's freelance advertising casting runs on today. That's the real competitor: a casting call reposted into chat groups, no structure, no privacy, no tracking. The app must be faster than forwarding a message.
 
 ## 2. Products & surfaces
 
 | Surface | Tech | Purpose | Notifications |
 |---|---|---|---|
-| **iOS app** | Native app (see §6) | Full experience for all three user types | Push (APNs), in-app, email |
-| **Android app** | Native app (see §6) | Full experience for all three user types | Push (FCM), in-app, email |
-| **Mobile web app** | Responsive web (m.talented… or same domain on phones) | A lighter version: browse, apply, check messages, manage profile basics. Constantly nudges users to install the app | Email only (optionally web push later) |
-| **Desktop website** | Web | An introductory "dashboard" that showcases the app: what it does, live stats, featured jobs/talent, app store links + QR code, sign-in for light account tasks | n/a |
+| **iOS app** | React Native + Expo (native, not web-based; see §6) | Full experience for all user types | Push (APNs), in-app, email |
+| **Android app** | Same codebase | Full experience for all user types | Push (FCM), in-app, email |
+| **Mobile web app** | Next.js, phone layout | Lighter version: browse & apply to jobs, messages, profile basics. Constantly encourages installing the app | Email (optional WhatsApp alerts in Phase 2) |
+| **Desktop website** | Next.js | Introductory "dashboard" that showcases the app: live stats, featured castings, app store links + QR code, pricing for agencies/companies, sign-in for billing and verification | n/a |
 
 ### 2.1 Feature matrix
 
 | Feature | iOS / Android | Mobile web | Desktop site |
 |---|---|---|---|
-| Sign up / sign in | ✅ | ✅ | ✅ (sign-in for account/billing only) |
-| Talent profile & portfolio editing | ✅ full (camera, video, self-tapes) | ✅ basic (text, photo upload) | ❌ → "Get the app" |
-| Browse / search jobs | ✅ | ✅ | ✅ preview of featured jobs |
+| Sign up / sign in (incl. Singpass) | ✅ | ✅ | ✅ (account, billing, verification only) |
+| Talent profile & portfolio editing | ✅ full (camera, video, comp card) | ✅ basic (text, photo upload) | ❌ → "Get the app" |
+| Browse / search jobs | ✅ | ✅ | ✅ featured castings preview |
 | Apply to jobs | ✅ | ✅ | ❌ → QR to app |
 | Record & upload self-tapes | ✅ in-app recorder | ⚠️ file upload only | ❌ |
-| Agency scouting & roster mgmt | ✅ | ⚠️ read-only roster | ❌ |
-| Company: post & manage jobs | ✅ | ✅ basic post form | ❌ (possible Phase 3 desktop tools) |
-| Messaging | ✅ real-time | ✅ (refresh / polling) | ❌ |
+| Agency scouting & roster management | ✅ | ⚠️ read-only roster | ❌ |
+| Company: post & manage jobs | ✅ | ✅ basic post form | ❌ (desktop tools possible in Phase 3) |
+| Messaging | ✅ real-time | ✅ (refresh) | ❌ |
 | Push notifications | ✅ | ❌ (email digests) | ❌ |
-| Availability calendar / bookings | ✅ | ⚠️ view only | ❌ |
-| Subscriptions & billing | ✅ (see §9 on store rules) | ✅ | ✅ account/billing page |
-| App store links, QR, marketing content | — | Install banner | ✅ main purpose |
+| Availability calendar & bookings | ✅ | ⚠️ view only | ❌ |
+| Org subscriptions & billing | Read-only status | ✅ | ✅ |
+| Share casting to WhatsApp / Telegram / IG | ✅ native share sheet | ✅ | ✅ |
+| App store badges, QR, marketing | — | Install banner | ✅ main purpose |
 
-Routing rule: the web server detects device type. **Phones → mobile web app** (with a "Open in the app" smart banner / deep link). **Desktop → intro dashboard.** Shared links (e.g. a job link) open the native app if installed (Universal Links / Android App Links), otherwise the mobile web page, otherwise the desktop job preview.
+**Routing:** the web server detects device type. **Phones → mobile web app** (with a smart "Open in app" banner). **Desktop → intro dashboard.** Shared casting links open the native app if installed (Universal Links / Android App Links), otherwise the mobile web page, otherwise the desktop preview. Shared links render a rich preview card in WhatsApp/Telegram (Open Graph tags) so jobs spread well in chat groups and bring people into the app.
 
 ## 3. User types
 
-| Role | Who | Core needs |
+| Role | Who (Singapore advertising) | Core needs |
 |---|---|---|
-| **Talent** | Actors, models, dancers, musicians, voice artists, presenters, influencers, extras | Profile/portfolio, be found by agencies, find & apply for jobs, manage availability, chat |
-| **Agency** (multi-user org) | Talent agencies, model agencies, managers | Verified agency page, scout talent, send representation offers, manage roster, submit talent to jobs, team seats |
-| **Company** (multi-user org) | Casting directors, brands, production cos., event organisers | Post jobs/castings, review applicants & agency submissions, shortlist, request self-tapes, book |
-| **Guardian** | Parent/guardian of a talent aged 13–17 | Approve account, receive copies of messages/offers, approve bookings |
+| **Talent** | Commercial actors, models (fashion, commercial, parts/hands), voice-over artists, presenters/emcees, brand ambassadors & roadshow promoters, KOLs/influencers, extras | Profile & comp card, be found by agencies, find & apply for castings, manage availability, chat |
+| **Agency** (multi-user org) | Talent and model agencies, KOL management agencies | Verified agency page, scouting, representation offers, roster, submit talent, team seats |
+| **Company** (multi-user org) | Creative/ad agencies, production houses, casting directors, brands' marketing teams, event & activation agencies | Post castings, review applicants & submissions, shortlist, request self-tapes, record bookings |
+| **Guardian** | Parent/guardian of talent under 18 (child talent is common in ads) | Manage the child's profile, receive all messages/offers, approve bookings |
 | **Admin** (internal) | Your team | Verification, moderation, reports, support, analytics |
 
-One person can hold multiple roles (e.g. a model who is also a booker at an agency) — use a single **User** account with **memberships** in orgs and an optional talent profile, and a role switcher in the app.
+One person can have several roles (e.g. a model who is also a booker at an agency): one **User** account with **memberships** in orgs, an optional talent profile, and a role switcher in the app.
 
 ## 4. Core features (MVP)
 
 ### 4.1 Talent
-- Onboarding: choose categories (acting, modelling, music…), location, age range, union status (e.g. SAG‑AFTRA, Equity), representation status.
-- **Profile / portfolio**: headshots, gallery, showreel/video, audio clips, credits/CV, skills (accents, languages, instruments, sports, licences), physical stats (height, sizes, hair/eye colour — each field with a privacy toggle), social links & follower counts, playing age.
-- **Discoverability settings**: "Open to agency representation", "Open to direct bookings", visible to: everyone / verified agencies & companies only.
-- **Job feed**: personalised by category, location, playing age, union status; filters and saved searches.
-- **Apply**: one‑tap apply with profile; answer role-specific questions; attach a self-tape.
-- **Self-tape recorder** (native only): record with script/sides on screen, trim, upload.
-- **Representation**: receive offers from agencies; accept/decline; once represented, the agency can submit you to jobs.
-- **Availability calendar** and "book-out" dates.
-- **Application tracker**: Applied → Viewed → Shortlisted → Audition → Booked / Not selected.
+- **Onboarding**: categories (acting, modelling, voice, hosting, ambassador, KOL, extra), location (region of Singapore, not exact address), age range, **work eligibility** (Singapore Citizen / PR / holds a valid work pass / needs a pass), representation status.
+- **Profile / portfolio / comp card**: headshots, full-length shots, gallery, showreel, voice reel (audio), past campaigns (brand, medium, year), skills (driving licence class, swimming, dancing, sports, instruments), **languages and dialects** (English, Mandarin, Malay, Tamil, Hokkien, Cantonese, Teochew, others) with level, measurements & sizes (height, dress/shirt, shoe, bust/chest-waist-hips; each field with a visibility toggle), hair & eye colour, tattoos/piercings, social handles & follower counts (for KOL jobs), playing age.
+- **Auto-generated comp card** (PDF/image) that agencies and talent can share.
+- **Discoverability**: "Open to agency representation", "Open to direct jobs", visible to everyone vs **verified organisations only**.
+- **Job feed**: personalised by category, playing age, languages, location; filters; saved searches.
+- **Apply**: one tap with profile; answer role questions; attach a self-tape or photos.
+- **Self-tape recorder** (native only): script on screen, multiple takes, trim, upload.
+- **Representation**: receive and accept agency offers.
+- **Availability calendar** and book-out dates.
+- **Application tracker**: Applied → Viewed → Shortlisted → Callback / Fitting → Booked / Not selected (talent always gets an outcome; "ghosting" is a top complaint in the industry).
 
 ### 4.2 Agency
-- Agency page (logo, about, divisions, location, licence number), **verification** badge.
-- **Talent search / scouting**: filters on every profile field, keyword search, saved searches with alerts ("new dancers in Manchester aged 18–25").
-- **Representation offers** with message & terms summary.
-- **Roster management**: groups/divisions, internal notes, availability overview, packages (curated sets of talent to send to a client).
-- **Submit talent to jobs** (one or many at once) with pitch notes.
-- Team members with roles (owner, agent, assistant).
+- Agency page with logo, about, divisions (commercial, fashion, kids, KOL), **UEN** and verification badge (§5).
+- **Scouting search** on every profile field (including languages, playing age, work eligibility), keyword search, saved searches with alerts.
+- **Representation offers** (message + key terms summary; the contract itself is signed off-platform).
+- **Roster management**: divisions, internal notes, availability overview, **packages** (curated sets of talent with comp cards, shareable via link to clients, including non-users).
+- **Submit talent to a role** (one or many at once) with pitch notes and quoted fee.
+- Team members (owner, agent/booker, assistant).
 
-### 4.3 Company
-- Company page, verification.
-- **Post a job**: project title, type (film, TV, commercial, editorial, event, music video…), one or more **roles** each with description, requirements (age range, gender/identity if relevant to role, skills), dates, location/remote, rate/budget, usage/buyout, union/non-union, application deadline, questions, self-tape request, whether open to **public applications**, **agency submissions**, or both.
-- **Applicant review**: card/grid view of applicants & submissions, filter, compare, shortlist, notes, reject in bulk with polite templates.
-- **Request self-tapes / call-backs**, schedule audition slots.
-- **Book** talent (records the booking; payment is Phase 2).
+### 4.3 Company (posting jobs)
+Job posting is built around how advertising castings actually work:
+
+- **Job**: project name (can be confidential: "a major bank"), **client brand category** (bank, telco, F&B…), **medium/media**: TVC, digital/social video, print, OOH, e-commerce/lookbook, radio, events/roadshow, KOL campaign.
+- **Roles** (one or many per job): description, appearance & skill requirements, languages, playing age, number needed.
+- **Dates**: casting/audition date, callback, **fitting**, shoot/event date(s), application deadline.
+- **Fee & usage**: fee in **SGD** (per day / per project / range / "to be negotiated"), **usage terms** (media, **territory**: SG / SEA / Asia / global, **duration** e.g. 6 months / 1 year, **category exclusivity**), overtime, fitting fee, expected payment terms (e.g. 30/60 days, a recurring talent pain point).
+- **Who can apply**: open to all / agency submissions only / direct only (§4.5).
+- **Requests**: self-tape instructions, photo requests, screening questions.
+- **Applicant review**: grid of photos (casting is visual), filters, compare side by side, shortlist, notes shared with the team, share a shortlist link with the client for approval, polite bulk "not selected" messages.
+- **Book**: record the booking (role, talent, dates, fee, usage); both sides confirm → generates a **booking confirmation** PDF. No payment in-app.
 - Team members.
 
 ### 4.4 Shared
-- **Messaging**: 1:1 and group threads tied to a job or representation; attachments; read receipts; block/report. Messages to minors are copied to the guardian.
+- **Messaging** in threads tied to a job or representation; attachments; read receipts; block/report. Messages to under-18s go to/through the guardian.
 - **Notifications** (§7).
 - **Search** for jobs, talent, agencies.
-- **Account**: settings, privacy, delete account (required in-app by Apple), data export.
+- **Account**: settings, privacy, in-app account deletion (required by Apple), data export (PDPA access request).
+- Bilingual-ready UI (English at launch; i18n built in for Chinese, Malay, Tamil later).
 
-## 5. Trust, safety & compliance (do not skip)
+### 4.5 Recommendation: direct applications vs agency-only
 
-This industry has a lot of fraud, so trust is a product feature, not an afterthought.
+**Let the job poster choose per role, defaulting to "open to all", and protect agencies when their talent applies directly.**
 
-- **Verification for agencies and companies** before they can message talent or post jobs: business registration, website/domain email check, licence number where applicable, manual review. Show a ✓ badge.
-- **Talent ID verification** (optional, Phase 2) via a provider (e.g. Stripe Identity, Onfido, Persona).
-- **Scam protection**: detect and warn on messages asking for upfront fees, gift cards, off-platform payments, or "photoshoot fees"; a clear policy that agencies must not charge joining fees through the platform.
-- **Minors**: no under‑13 accounts; 13–17 require guardian consent and guardian-linked account; restricted visibility (verified orgs only); no unsupervised messaging.
-- **User-generated content moderation**: automated image/video screening (e.g. AWS Rekognition / Hive) + report queue. Apple and Google require **report, block and content filtering** for UGC apps.
-- **Privacy**: per-field visibility, hide exact location (city only), watermark option on portfolio images, prevent screenshots? (not reliably possible — don't promise it).
-- **Legal**: GDPR/UK GDPR, CCPA; terms of service; and **talent/employment-agency law** — in many places (e.g. California Talent Agencies Act, New York, UK Conduct of Employment Agencies regulations) only licensed agencies may procure work for a fee and work-seekers often can't be charged fees. Structure the platform as a marketplace/tool, not an agent, and get legal advice for your launch country before deciding on monetisation.
+Why:
+- Singapore's advertising scene has both many agency-represented talent and many freelancers. Agency-only would cut out most of the supply at launch; direct-only would drive agencies away.
+- Companies already work both ways: big TVCs go through agencies and casting directors, while e-commerce shoots, events and KOL jobs often hire freelancers directly.
+
+How:
+1. **Per-role setting**: *Open to all* (default) · *Agency submissions only* · *Direct applications only*.
+2. **Agency protection**: if a represented talent applies directly, the application is **automatically linked to their agency**. The agency is notified, shown on the application, and handles fee and booking. Agencies can set per-talent rules: "may apply directly, CC me" (default), "must go through me" (talent sees "Ask your agent to submit you"), or "freelance outside of my divisions" (e.g. represented for fashion, freelance for events).
+3. **Representation is shown to companies**, so they know who to negotiate with.
+4. **No commission tracking or splits** in the product (consistent with "connect only"); the platform only records who represents whom.
+
+This makes agencies want to join (they get notified and credited, not bypassed), which matters most early: agencies bring their whole roster.
+
+## 5. Trust, safety & compliance (Singapore)
+
+Trust is a feature, not an afterthought: talent scams (fake agencies, "portfolio shoot" fees, fake KOL jobs) are a known problem.
+
+### 5.1 Verification
+- **Organisations**: require a **UEN** and check it against ACRA business records. Where possible, use **Myinfo Business** (via Corppass) to pull verified company details. Also check website/domain email, and an **MOM employment agency licence number** where the agency holds one. Manual review before an org can message talent or post jobs → ✓ badge.
+- **Talent (optional, Phase 1.5)**: **Sign in with Singpass / Myinfo** for verified name and age. This avoids collecting NRIC numbers yourself, which the PDPC's guidelines discourage. Singpass integration needs onboarding with GovTech as a registered business; confirm current requirements and any fees.
+
+### 5.2 Safety
+- **No-fee policy**: organisations may not charge talent to join, be listed or apply. Messages mentioning upfront fees, "portfolio shoot" payments, deposits or off-platform payment trigger warnings and review.
+- **Minors**: child talent is common in ads. Under 18s have **guardian-managed** profiles (the guardian is the account holder or must link and consent); visible only to verified orgs; messages go to the guardian; guardian approves bookings. Check MOM rules on employing children and young persons and get advice on contract capacity for under-21s.
+- **UGC moderation**: automated image/video screening plus a human report queue. Apple and Google require **report, block and content filtering** for apps with user content.
+- **Privacy controls**: per-field visibility, region not address, optional watermark on portfolio images.
+
+### 5.3 Laws to review with a Singapore lawyer before launch
+- **PDPA (Personal Data Protection Act)**: consent and purpose notices, appoint a **Data Protection Officer**, data-breach notification to the PDPC (within 3 calendar days of assessing a notifiable breach), retention limits, Do Not Call rules for SMS/WhatsApp marketing.
+- **Employment Agencies Act** (MOM): whether any platform feature counts as employment-agency work needing a licence. Staying a pure marketplace/tool that doesn't negotiate or place on anyone's behalf and doesn't charge talent should keep risk low; confirm with a lawyer.
+- **Fair employment**: castings often specify race, gender or age for authentic portrayal. TAFEP guidelines and the **Workplace Fairness Act** (passed January 2025) restrict discriminatory job ads, with exceptions for genuine requirements. Ask whether advertising castings (often freelance contracts, not employment) are covered and how to word requirements. Product idea: appearance requirements are a separate, structured field with a "required for the role portrayal" note, not free text in the title.
+- **Work passes**: foreigners need a valid pass to work in Singapore; the **work eligibility** field lets companies filter. The platform doesn't check passes.
+- **Advertising**: ASAS (Advertising Standards Authority of Singapore) guidelines on influencer disclosure, for KOL jobs. Mostly the brand's responsibility; worth a tip in the job form.
+- **GST**: register once taxable turnover exceeds S$1m; then charge 9% GST on subscriptions.
 
 ## 6. Technology choices
 
-### 6.1 Native mobile apps — recommendation: **React Native with Expo**
+### 6.1 Native mobile apps: **React Native with Expo**
+"Not web based" rules out wrapping a website (Cordova/Capacitor/WebView). React Native renders real native UI from one codebase for iOS and Android, and its TypeScript is shared with the web app and back end. Expo provides push notifications, camera/video, deep links, over-the-air updates and cloud builds (EAS). Fully native (Swift + Kotlin) would cost about twice as much; Flutter is a fine alternative but can't share code with the web.
 
-"Not web based" rules out wrapping a website (Cordova/Capacitor/WebView). The real options:
+iOS has an unusually large share of smartphones in Singapore, but Android is still a large part of the market, so **both platforms launch together**.
 
-| Option | Pros | Cons |
-|---|---|---|
-| **React Native + Expo** (recommended) | Renders real native UI; one codebase for iOS + Android; TypeScript shared with the web app and backend; excellent push (expo-notifications), camera, video, deep links; over-the-air updates; EAS cloud builds (no Mac needed for most work) | Very custom video/camera features may need native modules |
-| Flutter | Native-compiled, beautiful UI, one codebase | Dart can't be shared with the web/back end; web output weaker for SEO |
-| Fully native (Swift/SwiftUI + Kotlin/Compose) | Best possible platform feel & performance | Two codebases, ~1.7–2× the cost and time |
-
-React Native gives you true native apps while letting one small team also build the mobile web app and back end in TypeScript.
-
-### 6.2 Web (mobile web app + desktop intro site) — **Next.js**
-- One Next.js app serves both: `/(desktop)` intro dashboard and `/(mobile)` app routes, chosen by user-agent + screen width.
-- Server-side rendered job and profile pages → good **SEO** (job posts can rank on Google, and use `JobPosting` structured data for Google Jobs).
-- Smart App Banners (iOS) and install prompts; `apple-app-site-association` and `assetlinks.json` for deep links.
+### 6.2 Web: **Next.js**
+- One app serves the **desktop intro dashboard** and the **mobile web app**, chosen by device.
+- Server-side rendered casting pages → SEO and `JobPosting` structured data for Google Jobs; Open Graph previews for WhatsApp/Telegram sharing.
+- Smart App Banner; `apple-app-site-association` and `assetlinks.json` for deep links.
 
 ### 6.3 Backend
-| Concern | Choice (recommended) | Alternatives |
+| Concern | Recommended | Notes |
 |---|---|---|
-| API | Node.js + TypeScript (NestJS or Fastify), REST + OpenAPI; typed client shared by apps | GraphQL; Supabase for a faster start |
-| Database | PostgreSQL (AWS RDS / Neon / Supabase) | — |
-| ORM | Prisma or Drizzle | — |
-| Auth | Clerk / Auth0 / Supabase Auth: email + **Sign in with Apple** + Google; MFA for org admins | Cognito |
-| Media storage | S3 + CloudFront, signed upload URLs | Cloudflare R2 |
-| Video | Mux (upload, transcode, adaptive streaming, thumbnails) | AWS MediaConvert |
-| Image processing | On-the-fly resizing (CloudFront + Lambda, or imgix/Cloudinary) | — |
-| Search | Postgres full-text + PostGIS at launch → **Typesense / Meilisearch** or OpenSearch when filters grow | Algolia |
-| Real-time chat | WebSockets (Socket.IO) on the API, or a managed service (Stream Chat, Sendbird) to ship faster | Ably/Pusher |
-| Push | Expo Push Service (wraps APNs + FCM) | Direct APNs/FCM, OneSignal |
-| Email | Postmark or AWS SES | Resend |
-| Background jobs | BullMQ (Redis) or SQS | — |
-| Payments | Stripe (subscriptions, invoices; Stripe Connect in Phase 2 for paying talent) | — |
-| Moderation | AWS Rekognition / Hive | — |
-| Analytics & errors | PostHog / Amplitude; Sentry | Firebase Analytics, Crashlytics |
-| Hosting | AWS (ECS/Fargate) or Render/Fly.io to start; Vercel for Next.js | GCP |
-| CI/CD | GitHub Actions + Expo EAS Build/Submit | Codemagic, Bitrise |
+| Hosting region | **AWS ap-southeast-1 (Singapore)** | Low latency; data stays local (PDPA doesn't require this, but simplifies transfer obligations and reassures customers) |
+| API | Node.js + TypeScript (NestJS or Fastify), REST + OpenAPI, typed client shared with apps | |
+| Database | PostgreSQL (RDS) + PostGIS | |
+| ORM | Prisma or Drizzle | |
+| Auth | Clerk / Auth0 / Cognito: email, phone OTP, **Sign in with Apple**, Google; **Singpass** (Phase 1.5) | Apple requires Sign in with Apple if other social logins are offered |
+| Media | S3 + CloudFront (Singapore edge), signed uploads; image resizing on the fly | |
+| Video | Mux (has an Asia-Pacific presence) or AWS MediaConvert | Self-tapes, showreels |
+| Search | Postgres full-text at launch → Typesense/Meilisearch as filters grow | |
+| Chat | Managed (Stream Chat / Sendbird) to ship faster, or WebSockets on the API | |
+| Push | Expo Push Service (APNs + FCM) | |
+| Email | AWS SES or Postmark | |
+| WhatsApp alerts (Phase 2) | WhatsApp Business Platform via a BSP (e.g. Twilio, 360dialog) | Per-message fees; great for mobile-web users with no push |
+| Background jobs | BullMQ (Redis) or SQS | |
+| Subscriptions billing | Stripe (supports SGD, cards, PayNow) | Only for org subscriptions; no talent payments |
+| Moderation | AWS Rekognition / Hive | |
+| Analytics & errors | PostHog; Sentry | |
+| CI/CD | GitHub Actions + Expo EAS Build/Submit | |
 
-### 6.4 Repository layout (monorepo, pnpm + Turborepo)
-
+### 6.4 Repository layout (pnpm + Turborepo monorepo)
 ```
 talented/
 ├── apps/
 │   ├── mobile/          # Expo / React Native app (iOS + Android)
 │   ├── web/             # Next.js: mobile web app + desktop intro site
-│   └── admin/           # Internal admin & moderation console (Phase 1.5)
+│   └── admin/           # Internal admin, verification & moderation console
 ├── services/
-│   └── api/             # Backend API + workers
+│   └── api/             # Backend API + background workers
 ├── packages/
-│   ├── shared/          # Types, zod validation schemas, constants
-│   ├── api-client/      # Generated typed API client (from OpenAPI)
-│   └── design-tokens/   # Colours, typography, spacing shared by app & web
+│   ├── shared/          # Types, zod schemas, constants (categories, media types, languages)
+│   ├── api-client/      # Generated typed client
+│   └── design-tokens/   # Brand colours, type, spacing → RN theme + CSS variables
 ├── docs/
-└── infra/               # IaC (Terraform / SST / CDK)
+└── infra/               # Infrastructure as code (Terraform / SST / CDK)
 ```
 
 ## 7. Notifications
 
-| Event | Push (apps) | In-app | Email (and mobile-web users) |
+| Event | Push (apps) | In-app | Email / mobile web |
 |---|---|---|---|
-| New job matches saved search / profile | ✅ (batched) | ✅ | Daily/weekly digest |
-| Application status changed | ✅ | ✅ | ✅ |
-| Shortlisted / self-tape request / audition invite | ✅ high priority | ✅ | ✅ |
+| New casting matching profile or saved search | ✅ (batched) | ✅ | Daily digest |
+| Application viewed / status changed | ✅ | ✅ | ✅ |
+| Shortlisted, callback, fitting, self-tape request | ✅ high priority | ✅ | ✅ (+ WhatsApp in Phase 2) |
 | Booking confirmed | ✅ | ✅ | ✅ |
 | New message | ✅ | ✅ badge | If unread after 15 min |
-| Representation offer received / accepted | ✅ | ✅ | ✅ |
+| Representation offer / accepted | ✅ | ✅ | ✅ |
+| Agency: your talent applied directly | ✅ | ✅ | Digest |
 | Agency: new talent matches scouting search | ✅ | ✅ | Digest |
 | Company: new applicants / submissions | ✅ (batched hourly) | ✅ | Digest |
-| Job deadline approaching (company / talent with draft) | ✅ | ✅ | ✅ |
+| Deadline approaching | ✅ | ✅ | ✅ |
 
-- Users control each category; quiet hours; per-device tokens stored server-side.
-- Ask for push permission **after** a moment of value (e.g. after first application: "Want to know when they reply?"), not on first launch — much higher opt-in.
-- The mobile web app's main reason to install the app is notifications; say so in the install banner ("Get notified the moment you're shortlisted").
+- Per-category controls; quiet hours (default 10pm–8am SGT, except bookings within 24h).
+- Ask for push permission **after a moment of value** (e.g. after the first application: "Want to know the moment you're shortlisted?"), not on first launch.
+- The mobile web install banner sells notifications: castings fill fast, so the app tells you first.
 
 ## 8. Data model (first draft)
 
 ```
-User (id, email, phone, name, dob, roles[], guardian_id?, created_at)
+User (id, email, phone, name, dob, singpass_verified, guardian_of[], created_at)
 Device (user_id, platform, push_token, last_seen)
 
-TalentProfile (user_id, stage_name, categories[], bio, location(geo), playing_age_min/max,
-               union_memberships[], physical attrs (jsonb + visibility), skills[], languages[],
-               open_to_representation, open_to_direct, visibility)
-MediaAsset (owner_id, type[photo|video|audio|doc], url, mux_id, order, moderation_status)
-Credit (talent_id, title, role, production, year)
+Category (id, slug, name, parent_id, active)   -- configurable: advertising first, more later
+TalentProfile (user_id, stage_name, categories[], bio, region, playing_age_min/max,
+               work_eligibility[citizen|pr|work_pass|needs_pass], languages[{lang, level}],
+               attributes jsonb (+ per-field visibility), skills[], social_handles[{platform, handle, followers}],
+               open_to_representation, open_to_direct, visibility, is_minor, guardian_id)
+MediaAsset (owner_id, type[photo|video|audio|doc], url, mux_id, sort, moderation_status)
+PastCampaign (talent_id, brand, medium, year, role)
 
-Organization (id, type[agency|company], name, logo, about, location, website,
-              licence_no, verification_status)
+Organization (id, type[agency|company], name, logo, about, uen, ea_licence_no?, website,
+              verification_status, verified_at)
 Membership (org_id, user_id, role[owner|admin|member])
-Representation (agency_id, talent_id, status[offered|active|ended], division, started_at)
+Representation (agency_id, talent_id, status[offered|active|ended], divisions[],
+                direct_apply_rule[cc_agency|via_agency_only|freelance_outside_divisions])
+Package (agency_id, name, share_token) / PackageItem
 
-Job (id, company_id, title, project_type, description, location, remote, start/end dates,
-     deadline, union_status, accepts_public, accepts_agency, status[draft|open|closed])
-JobRole (job_id, name, description, requirements(jsonb), rate, usage, questions[])
+Job (id, company_id, title, confidential_client, client_category, media[], description,
+     location, casting_date, callback_date, fitting_date, shoot_dates[], deadline,
+     usage {media[], territory[], duration, exclusivity}, payment_terms, status)
+JobRole (job_id, name, description, requirements jsonb, languages[], playing_age,
+         fee_type, fee_min, fee_max, currency=SGD, headcount,
+         application_mode[open|agency_only|direct_only], questions[], self_tape_instructions)
 Application (role_id, talent_id, source[direct|agency], agency_id?, status, answers,
-             self_tape_asset_id?, notes)
-Shortlist / ShortlistItem
-Booking (role_id, talent_id, dates, fee, status)
+             media_ids[], quoted_fee, notes)
+Shortlist / ShortlistItem / ShortlistShareLink
+Booking (role_id, talent_id, agency_id?, dates, agreed_fee, usage, confirmed_by_company_at,
+         confirmed_by_talent_or_agency_at, confirmation_pdf)
 
 SavedSearch (owner_id, kind[job|talent], filters, alert_frequency)
-Conversation (id, context[job|representation|direct], context_id)
-ConversationParticipant / Message (conversation_id, sender_id, body, attachments, flagged)
+Conversation (id, context[job|representation|direct], context_id) / Participant / Message
 Notification (user_id, type, payload, read_at)
 Report (reporter_id, target_type, target_id, reason, status)
-Subscription (org_id|user_id, plan, stripe_id, status)
+Subscription (org_id, plan, stripe_id, status)
+ConsentRecord (user_id, purpose, version, given_at)   -- PDPA
 AuditLog
 ```
 
-## 9. Monetisation options
+## 9. Monetisation (connect-only)
 
 | Model | Who pays | Notes |
 |---|---|---|
-| **Org subscriptions** (recommended core) | Agencies & companies | Tiers by seats, active job posts, advanced search, packages. Sell via web/Stripe — B2B/"reader"-style services and purchases made outside the app are generally allowed by Apple; confirm current rules. |
-| Pay-per-job-post / featured jobs | Companies | Simple for occasional posters |
-| Talent premium | Talent | Extra media slots, profile boost, analytics ("who viewed me"). **Must use in‑app purchase** (Apple IAP / Google Play Billing) when sold in the apps (15–30% fee) — consider RevenueCat. Check local fee rules for work-seekers (§5). |
-| Booking/payment fee | Company (Phase 2) | Stripe Connect: company pays through platform, talent/agency paid out, small fee. Real-world services are exempt from IAP. |
+| **Org subscriptions** (core) | Agencies & companies | e.g. Free (1 active job / small roster) → Pro → Team; tiers by seats, active jobs, scouting filters, packages, saved-search alerts. Sold on the web via Stripe in SGD; apps show plan status. Apple's and Google's rules for B2B/multi-platform subscriptions bought outside the app change often; check them before launch. |
+| Featured / urgent castings | Companies | Pin to top, push to matching talent |
+| Talent | Free | Keeps the no-fee promise simple and avoids employment-agency fee questions. Optional talent premium (extra media, profile insights) later, which must use in-app purchase in the apps |
 
-Recommendation: keep it **free for talent** at launch (supply side and legal safety), charge **companies and agencies**.
+Launch tactic: **free for agencies and companies for the first months** in exchange for feedback, to build supply and demand together.
 
-## 10. App store requirements checklist
+## 10. App store checklist
+- Apple Developer Program (US$99/yr) and Google Play Console (US$25 once), registered as your **Singapore company** (Pte Ltd with ACRA; a D‑U‑N‑S number is needed and free via Apple).
+- Sign in with Apple; in-app account deletion.
+- UGC: report, block, moderation, terms, contact details.
+- App Store privacy labels and Google Play Data Safety form, consistent with your PDPA notice.
+- Age rating (likely 12+/Teen, with UGC & messaging); guardian flows for minors.
+- Camera, microphone, photo library and push permission explanations.
+- Demo accounts for App Review for each role, with seeded data.
 
-- Sign in with Apple (required if you offer Google/other social login on iOS).
-- In-app **account deletion**.
-- UGC: report, block, moderation, published terms and contact info.
-- Privacy "nutrition labels" (App Store) and Data Safety form (Google Play); App Tracking Transparency if you track across apps.
-- Age rating (likely 12+/Teen given UGC and messaging).
-- Push permission purpose strings; camera, microphone and photo library usage strings.
-- Test accounts for App Review with demo data for each role.
-- Apple Developer Program ($99/yr), Google Play Console ($25 once); register as an **organisation** (needs a D‑U‑N‑S number) so the store listing shows your company.
+## 11. Key screens & flows
 
-## 11. Key screens (mobile apps)
-
-**Talent tabs:** Home (job feed) · Search · Applications · Messages · Profile
-**Agency tabs:** Scout · Roster · Jobs (to submit to) · Messages · Agency
+**Talent tabs:** Castings · Search · Applied · Messages · Profile
+**Agency tabs:** Scout · Roster · Castings (to submit to) · Messages · Agency
 **Company tabs:** My Jobs · Applicants · Post (+) · Messages · Company
 
-Critical flows to prototype first:
-1. Talent onboarding → profile 60% complete in < 5 minutes (photos from camera roll, categories, location).
-2. Company posts a job with one role in < 3 minutes.
-3. Talent sees job → applies with one tap → gets push when shortlisted.
-4. Agency runs a scouting search → sends representation offer → talent accepts.
-5. Agency submits 5 roster members to a role in one action.
+Flows to prototype first:
+1. Talent onboarding → comp-card-ready profile in under 5 minutes.
+2. Company posts a TVC casting with 2 roles, usage terms and fee in under 3 minutes.
+3. Talent applies in one tap → push when shortlisted → callback scheduled.
+4. Agency scouting search → representation offer → talent accepts.
+5. Agency submits 5 roster talent to a role; represented talent's direct application auto-links to the agency.
+6. Company shares a shortlist link with its client for approval and records the booking.
 
-## 12. Desktop intro site ("dashboard")
+## 12. Brand & design
 
-Sections:
-1. **Hero**: value proposition per audience (tabs: "I'm talent / I'm an agency / I'm hiring"), App Store + Google Play badges, **QR code** that deep-links to the correct store.
-2. **Live dashboard tiles**: open jobs this week, verified agencies, talent signed up, jobs by category/city (aggregated, no personal data).
-3. **Featured jobs** (public previews from companies who opted in) — click → "Apply in the app" with QR.
-4. **How it works** for each audience, with phone mock-ups / short screen recordings.
-5. **Trust & safety** section (verification, no-fee policy, minors' protection).
-6. Pricing for agencies/companies, FAQ, blog/press, contact.
-7. Sign-in → lightweight account page (billing, team seats, verification documents, data export).
+**Brand colour: purple.** Three directions are mocked up in [`docs/brand/colour-options.html`](brand/colour-options.html) (screenshot: [`colour-options.png`](brand/colour-options.png)).
+
+| Option | Primary | Dark mode | Accent | Feel |
+|---|---|---|---|---|
+| **A · Royal Violet** (recommended) | `#6236E8` (6.5:1 with white text) | `#A98BFF` | Coral `#FF6B57` | Confident, trustworthy, creative |
+| B · Electric Grape | `#7C3AED` (5.7:1) | `#B48CFF` | Mint `#2EC4A0` | Playful, creator/social |
+| C · Deep Plum | `#5B1F7A` (10.9:1) | `#D3A6EE` | Gold `#E8B04B` | Premium, fashion/editorial |
+
+Recommended token scale (Option A):
+
+| Token | Hex | Use |
+|---|---|---|
+| primary/50 | `#F4F0FF` | Tinted backgrounds |
+| primary/100 | `#E9E2FF` | Chips, selected rows |
+| primary/200 | `#D4C6FF` | Borders on tinted surfaces, dark-mode chip text |
+| primary/300 | `#B9A3FF` | Illustrations |
+| primary/400 | `#9C7DFF` | Dark-mode accents |
+| primary/500 | `#7F57F5` | Hover states, large graphics |
+| **primary/600** | **`#6236E8`** | **Buttons, links, active tab (light mode)** |
+| primary/700 | `#5226CC` | Pressed state |
+| primary/800 | `#3F1DA0` | Text on tinted chips |
+| primary/900 | `#2B1470` | Headers on light tints |
+| ink/950 | `#1B1530` | Body text; base of dark mode |
+| dark/bg | `#120E1F` | Dark-mode background |
+| dark/primary | `#A98BFF` | Buttons & links in dark mode (dark text on it) |
+| accent/coral | `#FF6B57` | Celebratory status ("Shortlisted", "Booked"); always with dark text |
+
+Rules: white text only on 600 and darker; status colours always carry a label, not colour alone; support system dark mode from day one. Typography: a clean sans (e.g. Inter or a licensed brand font) with good Chinese fallback.
 
 ## 13. Roadmap
 
 | Phase | Duration (indicative) | Scope |
 |---|---|---|
-| **0. Discovery & design** | 3–5 weeks | Interviews with ~5 talent, ~5 agencies, ~5 casting/brand people; pick launch city/country & categories; brand; clickable Figma prototype of the 5 critical flows; legal review |
-| **1. MVP** | 4–6 months | Native apps (all 3 roles), API, auth, profiles & media, job posting & applications, agency representation & submissions, messaging, push + email, verification & reporting, admin console, mobile web (browse, apply, messages, profile basics), desktop intro site |
-| **Beta** | 4–6 weeks | TestFlight + Google Play closed testing in one city; seed with partner agencies and a few companies; fix & tune |
-| **Launch** | — | Store release; desktop site live; marketing |
-| **2. Growth** | +3–4 months | Self-tape recorder with sides, audition scheduling, bookings & payments (Stripe Connect), ID verification, packages, recommendations ("talent like this"), web push, analytics for orgs |
-| **3. Scale** | ongoing | AI-assisted matching & tagging, multi-country/currencies/languages, desktop tools for heavy agency/casting users, integrations (calendar, existing casting platforms), referral programme |
+| **0. Discovery & design** | 3–5 weeks | Interviews in Singapore with ~6 talent (agency and freelance), ~5 agencies, ~5 casting directors / production houses / creative agencies; study how castings run in WhatsApp/Telegram groups today; choose brand direction; clickable Figma prototype of the 6 flows; Singapore legal review (§5.3); company registration and store accounts |
+| **1. MVP** | 4–6 months | Native apps (all roles), API, auth, profiles & comp cards, job posting with usage terms, applications, representation with agency protection, submissions, packages, shortlists, booking records, messaging, push + email, org verification (UEN), reporting & moderation, admin console, mobile web, desktop intro site |
+| **Beta** | 4–6 weeks | TestFlight + Play closed testing with 5–10 partner agencies and a handful of production houses/creative agencies |
+| **Launch** | — | Store release in Singapore; desktop site; outreach to agencies, casting directors, ad schools, and talent communities |
+| **1.5** | +1–2 months | Singpass/Myinfo verification, client shortlist approval links, interface polish from beta |
+| **2. Growth** | +3–4 months | WhatsApp notifications for mobile web users, self-tape recorder with sides, callback/fitting scheduling, recommendations, org analytics, Chinese UI, more talent categories (film/TV, events, music) |
+| **3. Expand** | ongoing | Malaysia/regional markets (usage territories already modelled), optional payments (Stripe Connect / PayNow) if users ask, desktop tools for heavy casting users, AI-assisted tagging & matching |
 
-**Indicative MVP team:** 1 product designer, 2 React Native engineers, 1–2 back-end engineers, 1 web (Next.js) engineer (can overlap with RN), 1 QA (part-time), 1 product manager/founder, part-time legal & trust-and-safety ops.
+**Indicative MVP team:** 1 product designer, 2 React Native engineers, 1–2 back-end engineers, 1 web engineer (can overlap), part-time QA, founder/PM, part-time legal and trust & safety ops (verification reviews).
 
 ## 14. Success metrics
+- Talent: profile completion, applications per active talent, % receiving an outcome (no ghosting), % shortlisted.
+- Agencies: active agencies, roster size on platform, submissions per casting, offers → signed.
+- Companies: time to first qualified applicant, applicants per role, castings resulting in a recorded booking, repeat posting.
+- Platform: share of SG ad castings posted on the platform vs only in chat groups, D7/D30 retention, push opt-in, mobile-web → app installs, reports per 1k messages, % verified orgs.
 
-- Talent: profile completion rate, applications per active talent, % shortlisted.
-- Agencies: searches → offers → signed talent; submissions per job.
-- Companies: time to first qualified applicant, applicants per job, jobs filled (bookings).
-- Platform: D7/D30 retention, push opt-in rate, mobile-web → app install conversion, reports per 1k messages, verified org %.
-
-## 15. Open questions (decide in Phase 0)
-
-1. **Launch market**: which country/city first? (drives legal, union fields, currency.)
-2. **Talent categories** at launch — all creative talent, or focus (e.g. actors + models) first?
-3. Is it fine for talent to apply directly to companies, or should some jobs be **agency-only**?
-4. Will the platform handle **payments** for bookings, or only connect people?
-5. Monetisation preference (§9) and whether talent stay free.
-6. Brand name/domain — is "Talented" final?
-7. Build in-house or with an agency; budget and target launch date.
+## 15. Remaining open questions
+1. Which purple direction (A, B or C)?
+2. Final name and domain (check ACRA, trademark with IPOS, App Store/Play name availability, social handles).
+3. Will under-18 (child) talent be in the MVP, or added after launch once guardian flows are proven?
+4. Build in-house or with an agency; budget and target launch date.
+5. Partner agencies or casting directors you already know who could be design partners and beta users.
 
 ## 16. Next steps
-
-1. Answer the open questions above.
-2. Run discovery interviews and build the Figma prototype of the 5 critical flows.
-3. Set up the monorepo skeleton (Expo app, Next.js web, API, shared packages), CI, and Expo EAS builds.
-4. Register Apple Developer & Google Play organisation accounts, domain, and company D‑U‑N‑S number (these take time).
-5. Start Phase 1 with auth + talent profiles + job posting as the first vertical slice.
+1. Pick a colour direction and confirm the direct-application approach (§4.5).
+2. Book a Singapore lawyer for the §5.3 review; incorporate (if not already) and apply for D‑U‑N‑S, Apple and Google developer accounts.
+3. Run discovery interviews; build the Figma prototype.
+4. Set up the monorepo skeleton (Expo, Next.js, API, shared packages, design tokens), CI and EAS builds.
+5. First vertical slice: sign-up → talent profile → company posts casting → talent applies → shortlisted push.

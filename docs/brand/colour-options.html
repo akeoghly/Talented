@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talented — purple brand directions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; background: #F7F6FA; color: #1B1530; padding: 40px; }
+  h1 { font-size: 28px; margin-bottom: 6px; }
+  .sub { color: #5d5870; margin-bottom: 32px; font-size: 15px; }
+  .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .opt { background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 1px 3px rgba(27,21,48,.08); }
+  .opt.rec { outline: 3px solid var(--p); }
+  .opt h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--p); color: #fff; padding: 4px 8px; border-radius: 999px; }
+  .opt p.mood { color: #5d5870; font-size: 14px; margin: 6px 0 18px; min-height: 40px; }
+  .swatches { display: flex; gap: 8px; margin-bottom: 20px; }
+  .sw { flex: 1; }
+  .sw .c { height: 56px; border-radius: 10px; border: 1px solid rgba(0,0,0,.06); }
+  .sw .l { font-size: 11px; margin-top: 6px; line-height: 1.35; color: #5d5870; }
+  .sw .l b { color: #1B1530; display: block; font-size: 12px; }
+  .phones { display: flex; gap: 14px; justify-content: center; }
+  .phone { width: 210px; height: 430px; border-radius: 30px; border: 8px solid #1B1530; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); }
+  .bar { padding: 14px 14px 10px; font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .logo { color: var(--brand); font-weight: 800; letter-spacing: -.02em; }
+  .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--soft); }
+  .chips { display: flex; gap: 6px; padding: 0 14px 10px; }
+  .chip { font-size: 10px; padding: 5px 9px; border-radius: 999px; background: var(--soft); color: var(--chipfg); font-weight: 600; }
+  .chip.on { background: var(--brand); color: var(--onbrand); }
+  .card { margin: 0 12px 10px; border-radius: 14px; padding: 12px; background: var(--card); border: 1px solid var(--line); }
+  .card .t { font-size: 12px; font-weight: 700; }
+  .card .m { font-size: 10px; color: var(--muted); margin: 3px 0 8px; }
+  .card .row { display: flex; justify-content: space-between; align-items: center; }
+  .fee { font-size: 11px; font-weight: 700; }
+  .btn { font-size: 10px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--brand); color: var(--onbrand); }
+  .status { font-size: 9px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: var(--accent); color: #1B1530; display: inline-block; margin-bottom: 6px; }
+  .spacer { flex: 1; }
+  .tabs { display: flex; justify-content: space-around; padding: 10px 6px 14px; border-top: 1px solid var(--line); font-size: 9px; color: var(--muted); }
+  .tabs .a { color: var(--brand); font-weight: 700; }
+  .notes { margin-top: 18px; font-size: 12px; color: #5d5870; line-height: 1.5; }
+  .notes b { color: #1B1530; }
+  .scale { margin-top: 36px; background: #fff; border-radius: 20px; padding: 24px; }
+  .scale h2 { font-size: 18px; margin-bottom: 14px; }
+  .steps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 6px; }
+  .steps div { height: 64px; border-radius: 8px; font-size: 10px; padding: 6px; display: flex; flex-direction: column; justify-content: flex-end; font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>Talented: three purple directions</h1>
+  <div class="sub">Each option shows a light and a dark app screen. Contrast ratios are for white text on the primary (light) and primary on the dark background (dark). WCAG AA needs 4.5:1 for body text.</div>
+
+  <div class="options">
+    <!-- A -->
+    <div class="opt rec" style="--p:#6236E8">
+      <h2>A · Royal Violet <span class="badge">Recommended</span></h2>
+      <p class="mood">Confident and trustworthy, with a slight blue lean. Coral accent for moments like "Shortlisted!"</p>
+      <div class="swatches">
+        <div class="sw"><div class="c" style="background:#6236E8"></div><div class="l"><b>#6236E8</b>Primary · 6.5:1</div></div>
+        <div class="sw"><div class="c" style="background:#A98BFF"></div><div class="l"><b>#A98BFF</b>Dark-mode primary · 7.1:1</div></div>
+        <div class="sw"><div class="c" style="background:#FF6B57"></div><div class="l"><b>#FF6B57</b>Accent</div></div>
+        <div class="sw"><div class="c" style="background:#1B1530"></div><div class="l"><b>#1B1530</b>Ink</div></div>
+      </div>
+      <div class="phones">
+        <div class="phone" style="--bg:#FBFAFF;--fg:#1B1530;--brand:#6236E8;--onbrand:#fff;--soft:#EDE7FF;--chipfg:#3F1DA0;--card:#fff;--line:#ECE8F5;--muted:#6E6885;--accent:#FF6B57">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+        <div class="phone" style="--bg:#120E1F;--fg:#F2EEFF;--brand:#A98BFF;--onbrand:#120E1F;--soft:#2A2145;--chipfg:#D4C6FF;--card:#1C1630;--line:#2A2340;--muted:#A49DBA;--accent:#FF6B57">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+      </div>
+      <div class="notes"><b>Why:</b> reads as both creative and dependable, which suits a marketplace where trust matters. Both the light and dark primaries pass WCAG AA with room to spare.</div>
+    </div>
+
+    <!-- B -->
+    <div class="opt" style="--p:#7C3AED">
+      <h2>B · Electric Grape</h2>
+      <p class="mood">Brighter and more playful, closer to creator and social apps. Mint accent.</p>
+      <div class="swatches">
+        <div class="sw"><div class="c" style="background:#7C3AED"></div><div class="l"><b>#7C3AED</b>Primary · 5.7:1</div></div>
+        <div class="sw"><div class="c" style="background:#B48CFF"></div><div class="l"><b>#B48CFF</b>Dark-mode primary · 7.3:1</div></div>
+        <div class="sw"><div class="c" style="background:#2EC4A0"></div><div class="l"><b>#2EC4A0</b>Accent</div></div>
+        <div class="sw"><div class="c" style="background:#1B1530"></div><div class="l"><b>#1B1530</b>Ink</div></div>
+      </div>
+      <div class="phones">
+        <div class="phone" style="--bg:#FCFAFF;--fg:#1B1530;--brand:#7C3AED;--onbrand:#fff;--soft:#F0E7FF;--chipfg:#5B21B6;--card:#fff;--line:#EEE7F8;--muted:#6E6885;--accent:#2EC4A0">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+        <div class="phone" style="--bg:#120E1F;--fg:#F2EEFF;--brand:#B48CFF;--onbrand:#120E1F;--soft:#2B1F48;--chipfg:#DCC8FF;--card:#1C1630;--line:#2A2340;--muted:#A49DBA;--accent:#2EC4A0">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+      </div>
+      <div class="notes"><b>Watch out:</b> very close to the purple used by many tech and AI brands, so it's less distinctive. Lighter tints of it fail contrast with white text.</div>
+    </div>
+
+    <!-- C -->
+    <div class="opt" style="--p:#5B1F7A">
+      <h2>C · Deep Plum</h2>
+      <p class="mood">Premium and editorial, like a modelling agency or fashion magazine. Gold accent.</p>
+      <div class="swatches">
+        <div class="sw"><div class="c" style="background:#5B1F7A"></div><div class="l"><b>#5B1F7A</b>Primary · 10.9:1</div></div>
+        <div class="sw"><div class="c" style="background:#D3A6EE"></div><div class="l"><b>#D3A6EE</b>Dark-mode primary · 9.4:1</div></div>
+        <div class="sw"><div class="c" style="background:#E8B04B"></div><div class="l"><b>#E8B04B</b>Accent</div></div>
+        <div class="sw"><div class="c" style="background:#1B1530"></div><div class="l"><b>#1B1530</b>Ink</div></div>
+      </div>
+      <div class="phones">
+        <div class="phone" style="--bg:#FCF9FD;--fg:#1B1530;--brand:#5B1F7A;--onbrand:#fff;--soft:#F3E8F8;--chipfg:#45155E;--card:#fff;--line:#EFE6F3;--muted:#6E6885;--accent:#E8B04B">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+        <div class="phone" style="--bg:#140C1A;--fg:#F6EEFA;--brand:#D3A6EE;--onbrand:#140C1A;--soft:#2D1A38;--chipfg:#E8D2F5;--card:#1E1426;--line:#2E2138;--muted:#AE9DB8;--accent:#E8B04B">
+          <div class="bar"><span class="logo">talented</span><span class="dot"></span></div>
+          <div class="chips"><span class="chip on">TVC</span><span class="chip">Digital</span><span class="chip">Print</span><span class="chip">Events</span></div>
+          <div class="card"><span class="status">Shortlisted</span><div class="t">Bank TVC · Young professional</div><div class="m">Tanjong Pagar · 14–15 Jan · SG + MY usage, 1 yr</div><div class="row"><span class="fee">S$1,800</span><span class="btn">View</span></div></div>
+          <div class="card"><div class="t">Telco social ads · Family of 4</div><div class="m">Jurong · 20 Jan · Digital, 6 mths</div><div class="row"><span class="fee">S$900</span><span class="btn">Apply</span></div></div>
+          <div class="spacer"></div>
+          <div class="tabs"><span class="a">Jobs</span><span>Search</span><span>Applied</span><span>Chat</span><span>Me</span></div>
+        </div>
+      </div>
+      <div class="notes"><b>Watch out:</b> very dark, so it can feel heavy across a whole app and appeal less to younger talent. It works best paired with lots of white space.</div>
+    </div>
+  </div>
+
+  <div class="scale">
+    <h2>Option A: full scale for design tokens (primary/50 → primary/950)</h2>
+    <div class="steps">
+      <div style="background:#F4F0FF;color:#1B1530">50<br>#F4F0FF</div>
+      <div style="background:#E9E2FF;color:#1B1530">100<br>#E9E2FF</div>
+      <div style="background:#D4C6FF;color:#1B1530">200<br>#D4C6FF</div>
+      <div style="background:#B9A3FF;color:#1B1530">300<br>#B9A3FF</div>
+      <div style="background:#9C7DFF;color:#1B1530">400<br>#9C7DFF</div>
+      <div style="background:#7F57F5;color:#fff">500<br>#7F57F5</div>
+      <div style="background:#6236E8;color:#fff">600<br>#6236E8</div>
+      <div style="background:#5226CC;color:#fff">700<br>#5226CC</div>
+      <div style="background:#3F1DA0;color:#fff">800<br>#3F1DA0</div>
+      <div style="background:#2B1470;color:#fff">900<br>#2B1470</div>
+      <div style="background:#1B1530;color:#fff">950<br>#1B1530</div>
+    </div>
+  </div>
+</body>
+</html>
