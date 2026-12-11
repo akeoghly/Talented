@@ -129,6 +129,54 @@
    "h": 844,
    "title": "Agency \u00b7 Post a casting for a client, step 1 of 5",
    "is_interactive": true
+  },
+  "AgencyRoster.dc.html": {
+   "x": 0,
+   "y": 5440,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Roster with this week's availability",
+   "is_interactive": true
+  },
+  "AgencyTalent.dc.html": {
+   "x": 470,
+   "y": 5440,
+   "w": 390,
+   "h": 1180,
+   "title": "Agency \u00b7 Roster member (full scroll)",
+   "is_interactive": true
+  },
+  "AgencyPackage.dc.html": {
+   "x": 940,
+   "y": 5440,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Share a package with a client",
+   "is_interactive": true
+  },
+  "TalentInbox.dc.html": {
+   "x": 0,
+   "y": 7000,
+   "w": 390,
+   "h": 844,
+   "title": "Talent \u00b7 Inbox",
+   "is_interactive": true
+  },
+  "MessageThread.dc.html": {
+   "x": 470,
+   "y": 7000,
+   "w": 390,
+   "h": 844,
+   "title": "Conversation about a casting (agency in the chat)",
+   "is_interactive": true
+  },
+  "AgencyInbox.dc.html": {
+   "x": 940,
+   "y": 7000,
+   "w": 390,
+   "h": 844,
+   "title": "Agency \u00b7 Inbox",
+   "is_interactive": true
   }
  },
  "order": [
@@ -146,7 +194,13 @@
   "AgencyPost.dc.html",
   "CompanyCastings.dc.html",
   "CompanyPost.dc.html",
-  "CompanyApplicants.dc.html"
+  "CompanyApplicants.dc.html",
+  "AgencyRoster.dc.html",
+  "AgencyTalent.dc.html",
+  "AgencyPackage.dc.html",
+  "TalentInbox.dc.html",
+  "MessageThread.dc.html",
+  "AgencyInbox.dc.html"
  ],
  "notes": {
   "start": {
@@ -174,6 +228,20 @@
    "x": 0,
    "y": 3940,
    "text": "Company (posting jobs)",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "roster": {
+   "x": 0,
+   "y": 5180,
+   "text": "Agency \u00b7 Roster",
+   "kind": "title1",
+   "maxW": 2270
+  },
+  "messaging": {
+   "x": 0,
+   "y": 6740,
+   "text": "Messaging",
    "kind": "title1",
    "maxW": 2270
   }

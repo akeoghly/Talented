@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.th{min-height:80px;padding:12px 0;display:flex;gap:12px;border-top:1px solid #E3DFD8;color:#17132A}
+.pv{font-size:14px;line-height:1.35;color:#3B3648;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:#5E5A6B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; font-weight: 600; color: #5E5A6B">Starlight Talent</span>
+        <h1 class="d" style="margin: 0; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.03em">Inbox</h1>
+      </div>
+      <button type="button" aria-label="Search messages" style="width: 44px; height: 44px; border: 0; background: transparent; color: #17132A; display: flex; align-items: center; justify-content: center">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+        <button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.pressed }}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13.5px; font-weight: 600; white-space: nowrap; background: {{ f.bg }}; color: {{ f.fg }}; border: 1.5px solid {{ f.bd }}">{{ f.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="padding: 8px 20px 0; display: flex; flex-direction: column">
+    <sc-for list="{{ threads }}" as="t" hint-placeholder-count="5">
+      <a href="MessageThread.dc.html" class="th">
+        <span style="position: relative; width: 48px; height: 48px; flex: none">
+          <span class="d" style="position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: {{ t.orgBg }}; color: {{ t.orgFg }}">{{ t.org }}</span>
+          <sc-if value="{{ t.hasTalent }}" hint-placeholder-val="{{ true }}">
+            <svg width="28" height="28" viewBox="0 0 100 100" style="position: absolute; right: 0; bottom: 0; border-radius: 14px; border: 2px solid #F5F3EF; box-sizing: content-box" aria-hidden="true"><rect width="100" height="100" fill="{{ t.bg }}"/><circle cx="50" cy="42" r="20" fill="{{ t.fg }}"/><path d="M10 100c4-24 20-36 40-36s36 12 40 36z" fill="{{ t.fg }}"/></svg>
+          </sc-if>
+        </span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+          <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.title }}</span><span class="n" style="font-size: 13px; color: #5E5A6B; flex: none">{{ t.time }}</span></span>
+          <span style="font-size: 12.5px; font-weight: 600; color: {{ t.ctxColor }}">{{ t.ctx }}</span>
+          <span class="pv">{{ t.preview }}</span>
+        </span>
+      </a>
+    </sc-for>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding: 8px 8px 26px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="AgencyHome.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="AgencyCastings.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Castings</a>
+    <a href="AgencyScout.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Scout</a>
+    <a href="AgencyRoster.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>Roster</a>
+    <a href="AgencyInbox.dc.html" aria-current="page" class="tb" style="font-weight: 700; color: #6236E8">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { f: 'needs' };
+  }
+  renderVals() {
+    const F = [['needs', 'Needs reply · 3'], ['clients', 'Clients'], ['talent', 'Talent'], ['all', 'All']];
+    const filters = F.map(([id, label]) => {
+      const on = this.state.f === id;
+      return { label, pressed: on ? 'true' : 'false', bg: on ? '#17132A' : 'transparent', fg: on ? '#FFFFFF' : '#17132A', bd: on ? '#17132A' : '#DAD5CC', pick: () => this.setState({ f: id }) };
+    });
+    const ink = { orgBg: '#17132A', orgFg: '#FFFFFF' }, lilac = { orgBg: '#E9E2FF', orgFg: '#3F1DA0' }, sand = { orgBg: '#EAE6DF', orgFg: '#3B3648' };
+    const T = [
+      { kind: ['needs', 'clients', 'all'], org: 'NF', ...lilac, hasTalent: true, bg: '#EBCFC8', fg: '#D4ABA0', title: 'Northbay Films', time: '10:40', ctx: 'About Mei Lin and Arjun · Bank TVC', ctxColor: '#3F1DA0', preview: 'Can both do a 2:30 pm callback on Thursday?' },
+      { kind: ['needs', 'clients', 'all'], org: 'LS', ...sand, hasTalent: false, bg: '', fg: '', title: 'Lumière Skin', time: '09:30', ctx: 'Your client · online ad', ctxColor: '#3F1DA0', preview: 'Could we see 3 more options by tomorrow?' },
+      { kind: ['needs', 'talent', 'all'], org: 'ST', ...ink, hasTalent: true, bg: '#D8CEF5', fg: '#B6A6EA', title: 'Daniel Lim', time: '10:12', ctx: 'Roster · Commercial', ctxColor: '#3F1DA0', preview: 'Should I bring my own wardrobe to the callback?' },
+      { kind: ['talent', 'all'], org: 'ST', ...ink, hasTalent: true, bg: '#E5D3AE', fg: '#CDB27E', title: 'Siti Aisyah', time: 'Yesterday', ctx: 'Scouted · offer sent', ctxColor: '#5E5A6B', preview: 'Thanks for the offer! Can we talk about terms?' },
+      { kind: ['clients', 'all'], org: 'SC', ...sand, hasTalent: true, bg: '#CBD0D8', fg: '#A9B0BC', title: 'Skyline Creative', time: 'Mon', ctx: 'About Hafiz · skincare shoot', ctxColor: '#5E5A6B', preview: 'Booking confirmed for 15–16 Jan. Thank you!' }
+    ];
+    const threads = T.filter((t) => t.kind.includes(this.state.f));
+    return { filters, threads };
+  }
+}
+</script>
+</body>
+</html>

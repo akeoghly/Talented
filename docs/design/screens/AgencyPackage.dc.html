@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Share a package</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.q{font-size:15px;font-weight:600;margin:0 0 8px;padding:0}
+fieldset{margin:0;padding:0;border:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 12px 0; display: flex; align-items: center; gap: 4px">
+    <a href="AgencyRoster.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #17132A">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <span style="font-size: 16px; font-weight: 600">New package</span>
+  </div>
+
+  <div style="padding: 6px 20px 0; display: flex; flex-direction: column; gap: 16px">
+    <label style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 13px; color: #5E5A6B">Package name, the client sees this</span>
+      <input type="text" value="Lumière Skin · lead options" class="d" style="height: 48px; padding: 0; border: 0; border-bottom: 1.5px solid #17132A; background: transparent; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: #17132A">
+    </label>
+
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ people }}" as="p" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+          <div style="position: relative">
+            <svg viewBox="0 0 100 125" style="width: 100%; display: block; border-radius: 10px" aria-hidden="true"><rect width="100" height="125" fill="{{ p.bg }}"/><circle cx="50" cy="50" r="20" fill="{{ p.fg }}"/><path d="M12 125c3-26 18-40 38-40s35 14 38 40z" fill="{{ p.fg }}"/></svg>
+            <span class="n" style="position: absolute; top: 5px; left: 5px; width: 22px; height: 22px; border-radius: 11px; background: #17132A; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ p.num }}</span>
+          </div>
+          <span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.name }}</span>
+        </div>
+      </sc-for>
+      <a href="AgencyRoster.dc.html" aria-label="Add talent from roster" style="aspect-ratio: 4 / 5; border-radius: 10px; border: 1.5px dashed #8C879A; color: #3B3648; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</a>
+    </div>
+    <span style="margin-top: -8px; font-size: 12.5px; color: #5E5A6B">Drag to reorder. Your first pick shows first.</span>
+
+    <fieldset>
+      <legend class="q">What the client sees</legend>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{ shows }}" as="s" hint-placeholder-count="4">
+          <label style="min-height: 48px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8; cursor: pointer">
+            <span style="flex: 1; font-size: 15px">{{ s.label }}</span>
+            <input type="checkbox" role="switch" checked="{{ s.on }}" onChange="{{ s.toggle }}" style="width: 22px; height: 22px; margin: 0; accent-color: #6236E8">
+          </label>
+        </sc-for>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #E3DFD8; border-bottom: 1px solid #E3DFD8; font-size: 14px; color: #5E5A6B">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          Talent contact details are never shown
+        </div>
+      </div>
+    </fieldset>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 30px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: flex; flex-direction: column; gap: 10px">
+    <span style="font-size: 13px; line-height: 1.4; color: #5E5A6B">Opens in any browser, no account needed. The link works for 14 days and you'll see when it's opened.</span>
+    <div style="display: flex; gap: 10px">
+      <button type="button" style="height: 52px; padding: 0 20px; border-radius: 26px; border: 1.5px solid #17132A; background: transparent; color: #17132A; font-size: 16px; font-weight: 600">Copy link</button>
+      <button type="button" style="flex: 1; height: 52px; border-radius: 26px; border: 0; background: #6236E8; color: #FFFFFF; font-size: 16px; font-weight: 600">Share package</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { photos: true, stats: true, reels: true, rates: false };
+  }
+  renderVals() {
+    const people = [
+      ['Chloe Ng', '#CFD8CC', '#AEBDA9'], ['Mei Lin Tan', '#EBCFC8', '#D4ABA0'], ['Siti Aisyah', '#E5D3AE', '#CDB27E'],
+      ['Rachel Koh', '#D8CEF5', '#B6A6EA']
+    ].map(([name, bg, fg], i) => ({ name, bg, fg, num: String(i + 1) }));
+    const S = [['photos', 'Photos'], ['stats', 'Sizes and languages'], ['reels', 'Showreels and self-tapes'], ['rates', 'Your rate for each talent']];
+    const shows = S.map(([k, label]) => ({ label, on: this.state[k], toggle: () => this.setState({ [k]: !this.state[k] }) }));
+    return { people, shows };
+  }
+}
+</script>
+</body>
+</html>

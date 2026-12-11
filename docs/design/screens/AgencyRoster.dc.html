@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency: Roster</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.wk{display:grid;grid-template-columns:repeat(7,16px);gap:2px;flex:none}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:500;color:#5E5A6B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 13px; font-weight: 600; color: #5E5A6B">Starlight Talent</span>
+        <h1 class="d" style="margin: 0; font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.03em">Roster</h1>
+      </div>
+      <div style="display: flex; gap: 4px">
+        <button type="button" aria-label="Search roster" style="width: 44px; height: 44px; border: 0; background: transparent; color: #17132A; display: flex; align-items: center; justify-content: center">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <a href="AgencyPackage.dc.html" style="height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid #17132A; color: #17132A; font-size: 14px; font-weight: 600; display: flex; align-items: center">Packages</a>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 6px; margin-right: -20px; overflow: hidden">
+      <sc-for list="{{ divs }}" as="v" hint-placeholder-count="4">
+        <button type="button" onClick="{{ v.pick }}" aria-pressed="{{ v.pressed }}" style="min-height: 36px; padding: 0 12px; border-radius: 18px; font-size: 13.5px; font-weight: 600; white-space: nowrap; background: {{ v.bg }}; color: {{ v.fg }}; border: 1.5px solid {{ v.bd }}">{{ v.label }}</button>
+      </sc-for>
+    </div>
+
+    <div style="padding: 12px 14px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3DFD8; display: flex; align-items: center; gap: 12px">
+      <span style="flex: 1; font-size: 14px; line-height: 1.35"><b>5 calendars</b> not updated in 30 days. Castings can't see if they're free.</span>
+      <button type="button" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 0; background: #17132A; color: #FFFFFF; font-size: 14px; font-weight: 600; flex: none">Nudge all</button>
+    </div>
+  </div>
+
+  <div style="padding: 16px 20px 6px; display: flex; align-items: flex-end; gap: 12px">
+    <span style="flex: 1; font-size: 13px; font-weight: 600; color: #5E5A6B">This week · 13–19 Jan</span>
+    <div class="wk" aria-hidden="true" style="font-size: 11px; font-weight: 600; color: #5E5A6B; text-align: center">
+      <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+    </div>
+  </div>
+
+  <div style="padding: 0 20px; display: flex; flex-direction: column">
+    <sc-for list="{{ people }}" as="p" hint-placeholder-count="6">
+      <a href="AgencyTalent.dc.html" style="min-height: 64px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #E3DFD8; color: #17132A">
+        <svg width="40" height="48" viewBox="0 0 100 120" style="border-radius: 8px; flex: none" aria-hidden="true"><rect width="100" height="120" fill="{{ p.bg }}"/><circle cx="50" cy="50" r="21" fill="{{ p.fg }}"/><path d="M10 120c3-28 19-42 40-42s37 14 40 42z" fill="{{ p.fg }}"/></svg>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 600">{{ p.name }}</span>
+          <span style="font-size: 12.5px; color: {{ p.subColor }}; font-weight: {{ p.subWeight }}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ p.sub }}</span>
+        </span>
+        <span class="wk" role="img" aria-label="{{ p.weekLabel }}">
+          <sc-for list="{{ p.days }}" as="c" hint-placeholder-count="7">
+            <span style="height: 22px; border-radius: 4px; background: {{ c.bg }}; border: 1.5px {{ c.style }} {{ c.bd }}"></span>
+          </sc-for>
+        </span>
+      </a>
+    </sc-for>
+  </div>
+
+  <div style="padding: 10px 20px 0; display: flex; gap: 14px; font-size: 12px; color: #5E5A6B">
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #17132A"></span>Booked</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #B9A3FF"></span>On hold</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #FFFFFF; border: 1.5px solid #DAD5CC"></span>Free</span>
+    <span style="display: flex; align-items: center; gap: 5px"><span style="width: 12px; height: 12px; border-radius: 3px; border: 1.5px dashed #8C879A"></span>Not set</span>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding: 8px 8px 26px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="AgencyHome.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+    <a href="AgencyCastings.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Castings</a>
+    <a href="AgencyScout.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Scout</a>
+    <a href="AgencyRoster.dc.html" aria-current="page" class="tb" style="font-weight: 700; color: #6236E8">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.8 3 2.6 3.5 5.2"/></svg>Roster</a>
+    <a href="AgencyInbox.dc.html" class="tb">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { div: 'All' };
+  }
+  renderVals() {
+    const D = [['All', 'All · 42'], ['Commercial', 'Commercial · 28'], ['Fashion', 'Fashion · 9'], ['Hosts', 'Hosts · 5']];
+    const divs = D.map(([id, label]) => {
+      const on = this.state.div === id;
+      return { label, pressed: on ? 'true' : 'false', bg: on ? '#17132A' : 'transparent', fg: on ? '#FFFFFF' : '#17132A', bd: on ? '#17132A' : '#DAD5CC', pick: () => this.setState({ div: id }) };
+    });
+    const cell = {
+      b: { bg: '#17132A', bd: '#17132A', style: 'solid', word: 'booked' },
+      h: { bg: '#B9A3FF', bd: '#B9A3FF', style: 'solid', word: 'on hold' },
+      f: { bg: '#FFFFFF', bd: '#DAD5CC', style: 'solid', word: 'free' },
+      u: { bg: 'transparent', bd: '#8C879A', style: 'dashed', word: 'not set' }
+    };
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const P = [
+      ['Daniel Lim', 'Shortlisted · Bank TVC', 'ffbbfff', '#D8CEF5', '#B6A6EA', true, ['Commercial', 'All']],
+      ['Mei Lin Tan', 'Callback Thu 2:30 pm', 'fffhfbb', '#EBCFC8', '#D4ABA0', true, ['Commercial', 'Fashion', 'All']],
+      ['Arjun Nair', '2 submissions waiting', 'bbfffff', '#CBD0D8', '#A9B0BC', false, ['Commercial', 'All']],
+      ['Chloe Ng', 'Profile missing a reel', 'ffffhff', '#CFD8CC', '#AEBDA9', true, ['Fashion', 'All']],
+      ['Hafiz Rahman', 'Booked: Skincare ad', 'fffbbff', '#E5D3AE', '#CDB27E', false, ['Commercial', 'Hosts', 'All']],
+      ['Priya Menon', 'Calendar not updated', 'uuuuuuu', '#D9CFC4', '#BFAF9F', true, ['Hosts', 'All']]
+    ];
+    const people = P.filter((p) => p[6].includes(this.state.div)).map(([name, sub, week, bg, fg, alert]) => ({
+      name, sub, bg, fg,
+      subColor: alert ? '#3F1DA0' : '#5E5A6B', subWeight: alert ? '600' : '400',
+      days: week.split('').map((k) => cell[k]),
+      weekLabel: name + ' this week: ' + week.split('').map((k, i) => dayNames[i] + ' ' + cell[k].word).join(', ')
+    }));
+    return { divs, people };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talent: Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#6236E8;text-decoration:none}a:hover{color:#3F1DA0}
+button{font:inherit;cursor:pointer}
+.d{font-family:'Bricolage Grotesque','Arial Narrow',sans-serif}
+.n{font-variant-numeric:tabular-nums}
+.th{min-height:84px;padding:12px 0;display:flex;gap:12px;border-top:1px solid #E3DFD8;color:#17132A}
+.lg{width:44px;height:44px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque','Arial Narrow',sans-serif;font-size:16px;font-weight:700}
+.pv{font-size:14px;line-height:1.35;color:#3B3648;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F5F3EF; color: #17132A; font-family: 'Instrument Sans', system-ui, sans-serif">
+  <div style="padding: 54px 20px 0; display: flex; align-items: center; justify-content: space-between">
+    <h1 class="d" style="margin: 0; font-size: 34px; font-weight: 700; letter-spacing: -0.03em">Inbox</h1>
+    <button type="button" aria-label="Search messages" style="width: 44px; height: 44px; border: 0; background: transparent; color: #17132A; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
+  </div>
+
+  <div style="padding: 10px 20px 0; display: flex; flex-direction: column">
+    <a href="MessageThread.dc.html" class="th">
+      <span class="lg" style="background: #E9E2FF; color: #3F1DA0">NF</span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700">Northbay Films</span><span class="n" style="font-size: 13px; color: #17132A; font-weight: 600">10:24</span></span>
+        <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B">Bank TVC · Young professional</span>
+        <span style="display: flex; align-items: center; gap: 8px">
+          <span class="pv" style="flex: 1; font-weight: 600; color: #17132A">Callback invite: Thu 9 Jan, 2:30 pm</span>
+          <span style="padding: 3px 8px; border-radius: 8px; background: #FF6B57; color: #17132A; font-size: 11.5px; font-weight: 700; flex: none">Reply</span>
+        </span>
+      </span>
+    </a>
+
+    <a href="MessageThread.dc.html" class="th">
+      <span class="lg" style="background: #17132A; color: #FFFFFF">ST</span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 700">Amanda, Starlight Talent</span><span class="n" style="font-size: 13px; color: #17132A; font-weight: 600">09:02</span></span>
+        <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B">Your agent</span>
+        <span style="display: flex; align-items: center; gap: 8px">
+          <span class="pv" style="flex: 1; font-weight: 600; color: #17132A">Sent your quote for the telco job. Fingers crossed!</span>
+          <span style="width: 10px; height: 10px; border-radius: 5px; background: #6236E8; flex: none" role="img" aria-label="Unread"></span>
+        </span>
+      </span>
+    </a>
+
+    <a href="MessageThread.dc.html" class="th">
+      <span class="lg" style="background: #EAE6DF; color: #3B3648">BM</span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 600">Bloom Models</span><span style="font-size: 13px; color: #5E5A6B">Yesterday</span></span>
+        <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B">Lookbook model, 20–28</span>
+        <span class="pv">Thanks for applying! We'll confirm by Friday.</span>
+      </span>
+    </a>
+
+    <a href="MessageThread.dc.html" class="th">
+      <span class="lg" style="background: #EAE6DF; color: #3B3648">SC</span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+        <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 15px; font-weight: 600">Skyline Creative</span><span style="font-size: 13px; color: #5E5A6B">5 Jan</span></span>
+        <span style="font-size: 12.5px; font-weight: 600; color: #5E5A6B">Airline print · Cabin crew</span>
+        <span class="pv">You: Sure, I can send more full-length shots.</span>
+      </span>
+    </a>
+
+    <div class="th" style="border-bottom: 1px solid #E3DFD8; align-items: center">
+      <span class="lg" style="background: #FFFFFF; border: 1.5px solid #DAD5CC; color: #17132A">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 8v4M12 15.5v.5"/></svg>
+      </span>
+      <span style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+        <span style="font-size: 15px; font-weight: 600">1 message held back</span>
+        <span style="font-size: 13px; line-height: 1.4; color: #5E5A6B">It asked you to pay a "portfolio fee". Real castings never charge you.</span>
+      </span>
+      <a href="TalentInbox.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Review</a>
+    </div>
+  </div>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding: 8px 12px 26px; background: #FFFFFF; border-top: 1px solid #E3DFD8; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <a href="TalentFeed.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; color: #5E5A6B">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2"/></svg>Castings</a>
+    <a href="TalentApplied.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; color: #5E5A6B">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>Applied</a>
+    <a href="TalentInbox.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 700; color: #6236E8">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Inbox</a>
+    <a href="TalentProfile.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 500; color: #5E5A6B">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
