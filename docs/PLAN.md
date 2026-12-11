@@ -19,9 +19,9 @@
 | 7 | Minimum age | **18+ only at launch.** No child or teen talent, no guardian accounts for now |
 | 8 | Build | **In-house team** |
 | 9 | Design partners | **Yes:** agencies/casting contacts are available for interviews and beta |
+| 10 | UI | Designed before coding: [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg), with a copy of the screens in [`design/screens/`](design/screens/) |
 | 11 | Who can post castings | **Companies and agencies.** Agencies post when a client briefs them directly (§4.2) |
 | 12 | Monetisation | Talent free; agencies and companies pay for volume and pro tools after a free beta (§9) |
-| 10 | UI | Designed before coding: [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg), with a copy of the screens in [`design/screens/`](design/screens/) |
 
 ## 1. Goals
 
