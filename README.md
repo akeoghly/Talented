@@ -1,6 +1,6 @@
-# Talented (working name)
+# talented
 
-A mobile-first marketplace in Singapore connecting advertising talent with talent agencies, and letting companies and agencies post castings.
+A product of **Maak** (UK), launching at **talented.sg**. A mobile-first marketplace in Singapore connecting advertising talent with talent agencies, and letting companies and agencies post castings.
 
 - **iOS and Android apps** (`apps/mobile`, React Native + Expo): the full experience for talent, agencies and companies, with push notifications
 - **Mobile web app**: the same Expo app exported for the browser. It's lighter, with no push notifications

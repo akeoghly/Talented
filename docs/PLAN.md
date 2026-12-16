@@ -1,6 +1,6 @@
 # Talented: Product & Technical Plan
 
-> **Talented** is a working name and may change; keep the name in config and design tokens so a rebrand is cheap.
+> **talented** is a product of **Maak** (a UK company), launching in Singapore at **talented.sg**.
 >
 > A mobile marketplace in **Singapore** that connects **advertising talent** (actors, models, voice artists, presenters, emcees, brand ambassadors, KOLs/influencers, extras) with **talent agencies**, and lets **companies** (creative agencies, production houses, casting directors, brands) post jobs. Further talent categories (film/TV, music, events, sports) are added later.
 
@@ -14,14 +14,17 @@
 | 2 | Talent categories | **Advertising** first; the data model treats categories as configurable so more can be added without a rebuild |
 | 3 | Direct applications vs agency-only | **Recommended: the job poster chooses per role, default "open to all", with agency protection** (see §4.5) |
 | 4 | Payments | **Connect only.** No money moves through the platform. Bookings are recorded (fee, dates, usage) but paid off-platform |
-| 5 | Name | "Talented" is a placeholder |
+| 5 | Name | **talented**, a product of **Maak** (UK company); domain **talented.sg** |
 | 6 | Brand colour | **Royal Violet** `#6236E8` with a coral accent (§12) |
 | 7 | Minimum age | **18+ only at launch.** No child or teen talent, no guardian accounts for now |
-| 8 | Build | **In-house team** |
+| 8 | Build | **You plus Claude**, with no cash budget beyond unavoidable store and domain fees; hosting on free tiers in Singapore ([ROADMAP.md](ROADMAP.md)) |
 | 9 | Design partners | **Yes:** agencies/casting contacts are available for interviews and beta |
 | 10 | UI | Designed before coding: [UI design canvas](https://claude.ai/artifact/EojU4EuUYVHispV2uQDxvg), with a copy of the screens in [`design/screens/`](design/screens/) |
 | 11 | Who can post castings | **Companies and agencies.** Agencies post when a client briefs them directly (§4.2) |
-| 12 | Monetisation | Talent free; agencies and companies pay for volume and pro tools after a free beta (§9) |
+| 12 | Monetisation | Talent free; agencies and companies pay for volume and pro tools after a free early-access period (§9) |
+| 13 | Launch | **January 2027** (target Tue 26 Jan), soft launch with design partners ([ROADMAP.md](ROADMAP.md)) |
+| 14 | DPO, verification and moderation | **The owner**, with Claude building the tools and drafting the documents |
+| 15 | Singpass / Myinfo | **After launch** |
 
 ## 1. Goals
 

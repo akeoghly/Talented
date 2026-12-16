@@ -1,6 +1,6 @@
-# Talented: security and privacy plan
+# talented: security and privacy plan
 
-This is the security plan for Talented, from the current MVP to public launch and beyond. It covers:
+talented is a product of **Maak** (UK) for Singapore, at talented.sg. This is its security plan, from the current MVP to public launch and beyond. It covers:
 
 - what we protect and from whom
 - what is wrong in the code today
@@ -12,7 +12,9 @@ The delivery schedule is in [ROADMAP.md](ROADMAP.md); every security task there 
 **Standards we build to**
 - **API and websites:** [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) Level 2, with the OWASP Top 10 as the minimum
 - **Mobile apps:** [OWASP MASVS](https://mas.owasp.org/MASVS/) (L1 and the privacy controls)
-- **Law:** the Singapore **PDPA**, plus Apple and Google store rules for apps with user content
+- **Law:** Singapore's **PDPA**, and **UK GDPR** because Maak is a UK company (confirm both apply when budget allows legal advice), plus Apple and Google store rules for apps with user content
+
+**How it's run.** You (Maak's owner) are the Data Protection Officer, verifier and moderator. Claude does the engineering, drafting and testing in sessions, and can't act outside them. Hosting is on free tiers in Singapore (ROADMAP "Recommended stack"). Where a paid control isn't affordable yet, this plan uses a free equivalent and says what risk is left.
 
 ---
 
@@ -54,21 +56,21 @@ A review of the MVP code found the issues below. Severity is measured against a 
 |---|---|---|---|---|---|
 | F1 | **Critical** | **Unsafe defaults when `NODE_ENV` isn't `production`.** Demo sign-in is on, `/auth/code` returns the code in its response, and a built-in JWT secret is used. A staging or test server deployed without `NODE_ENV=production` would let anyone sign in as any email, or forge tokens. | `apps/api/src/config.ts` | Default to secure. Dev shortcuts only when `APP_ENV=local` **and** the server listens on localhost. Fail to start if `APP_ENV` is missing, if `JWT_SECRET` is missing outside local, or if dev login is set while `DATABASE_URL` is set. | A |
 | F2 | **Critical** | **Production can silently run on an in-memory database.** Without `DATABASE_URL` and with no `PGLITE_DIR`, the API starts on in-memory PGlite and loses all data on restart. | `config.ts`, `db/index.ts` | Require `DATABASE_URL` outside local. Require TLS to Postgres (`sslmode=verify-full` with the RDS certificate bundle). | A |
-| F3 | **High** | **No rate limiting anywhere.** Requesting a new code resets the attempt counter, so codes can be guessed indefinitely (5 tries per code, unlimited codes). `/auth/code` can also be used to email-bomb anyone. | `routes/auth.ts`, `app.ts` | Add rate limits backed by Redis (§4.1, §4.8). Cap codes per email and per IP. Count failed attempts per email across codes. | A |
+| F3 | **High** | **No rate limiting anywhere.** Requesting a new code resets the attempt counter, so codes can be guessed indefinitely (5 tries per code, unlimited codes). `/auth/code` can also be used to email-bomb anyone. | `routes/auth.ts`, `app.ts` | Add rate limits stored in Postgres (§4.1, §4.8). Cap codes per email and per IP. Count failed attempts per email across codes. | A |
 | F4 | **High** | **Scout lists every freelance talent.** There is no opt-in, although the app says "who said they're open to representation". This breaks the PDPA purpose limitation and makes scraping easy. | `routes/agency.ts` `/agency/scout` | Add an `openToRepresentation` flag (default off) and a setting in the talent profile. Return only those who opted in. Limit results and rate-limit the endpoint. | A |
 | F5 | **High** | **Sessions can't be revoked.** Tokens are 30-day JWTs with no server-side session, so signing out, suspending a user or deleting an account doesn't end their access. | `http.ts` | Short access tokens plus rotating refresh tokens held in a `sessions` table (§4.1). Check user status on every request. | A |
 | F6 | **High** | **The mobile web app stores the token in `localStorage`**, where any script injection can read it. | `apps/mobile/src/lib/storage.ts` | Web keeps the access token in memory only, and the refresh token in an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/auth/refresh`. Add a strict CSP (§4.9). | B |
 | F7 | Medium | **Sign-in codes are stored as unsalted SHA-256.** A 6-digit code can be reversed instantly if the table leaks. | `routes/auth.ts` | HMAC-SHA256 with a server-side secret (pepper) over `email + code`. | A |
 | F8 | Medium | **CORS reflects any origin** (`origin: true`). This is harmless with bearer tokens, but dangerous once cookies are used. | `app.ts` | Allow only the web app and website origins for each environment. | A |
 | F9 | Medium | **Package tokens show up in logs and Referer headers.** Fastify logs the full URL, including `/public/packages/:token`. | `server.ts`, web `/p/[token]` | Redact the token in the log serializer. Send `Referrer-Policy: no-referrer` on `/p/*`. Rate-limit token lookups. Add revoke and view logging. | A |
-| F10 | Medium | **Self-tape links can be any URL.** Casting teams could be sent phishing or malware links. | `applySchema` | Short term: allow only YouTube, Vimeo and Google Drive links and show the domain. Phase C: in-app upload replaces links. | A |
+| F10 | Medium | **Self-tape links can be any URL.** Casting teams could be sent phishing or malware links. | `applySchema` | Short term: allow only YouTube, Vimeo and Google Drive links and show the domain. After launch: in-app video upload replaces links. | A |
 | F11 | Medium | **UEN squatting.** Anyone can register a real company's UEN first; the real company then gets "already on Talented". | `routes/auth.ts` `/orgs` | Pending registrations don't reserve a UEN. Verification decides who owns it. Add a "this is my company" dispute path in admin. | B |
 | F12 | Medium | **Message screening is a regex list only**, with no report, block or review queue. Store rules require report and block. | `packages/core/src/safety.ts`, messaging | Report, block and a moderation queue with release and deny (§4.6). | B |
 | F13 | Medium | **No audit log** for admin, verification or other sensitive actions. | none yet | Append-only `audit_log` table (§4.11). | B |
 | F14 | Medium | **No account deletion or data export.** Apple requires in-app account deletion, and the PDPA requires access and correction. | none yet | Deletion and export flows (§4.4). | B |
 | F15 | Medium | **No security headers** on the website or the web app export. | `apps/web`, web export host | CSP, HSTS, frame-ancestors and related headers (§4.9). | B |
 | F16 | Low | Date of birth is stored in plain text, though it's only needed to confirm 18+. | `users.date_of_birth` | Store `adultConfirmedAt` and the birth year; drop the full date, or encrypt it if legal advice says to keep it. | B |
-| F17 | Low | When representation ends, the agency stays in existing threads. | `threads.ts` | Remove the former agency from open threads, and post a system message. | C |
+| F17 | Low | When representation ends, the agency stays in existing threads. | `threads.ts` | Remove the former agency from open threads, and post a system message. | After launch |
 | F18 | Low | Expo push tokens are never cleaned up when a device unregisters. | `services.ts` | Read push receipts and delete tokens marked `DeviceNotRegistered`. | B |
 | F19 | Low | Android backup may include app data. | `app.json` | Set `android.allowBackup: false`. SecureStore keys use `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. | A |
 | F20 | Info | Fastify logs IP addresses and URLs at info level. Retention isn't set. | `server.ts` | Log redaction and a set retention period (§4.11). | B |
@@ -89,16 +91,14 @@ What is already right, and must stay that way:
 
 ## 3. Security gates
 
-A phase isn't finished until its gate passes. The tech lead signs each gate; the founder signs Gates 3 and 4.
+A phase isn't finished until its gate passes. Claude prepares the evidence; you approve each gate.
 
 | Gate | When | Must be true |
 |---|---|---|
-| **G1: Safe to deploy** | End of Phase A | All Critical and High findings (F1–F5, F7–F10, F19) are fixed, with tests. CI runs SAST, a dependency audit and secret scanning. Branch protection is on. No real personal data has existed anywhere before this gate. |
-| **G2: Safe for beta users** | End of Phase B | Production infrastructure matches §4.7. Sessions, deletion and export work. The audit log is live. Backups have been restored once. The privacy notice and terms are published. A DPO is appointed. The admin console is behind SSO with hardware-key MFA. All Medium findings are fixed or scheduled with a date. |
-| **G3: Safe for the public** | Before store submission | An external penetration test (web, API, iOS, Android) is done, and all Critical and High results are fixed and retested. The incident-response tabletop exercise is done. The store privacy labels and Play Data Safety form match the PDPA notice. `security.txt` and the vulnerability disclosure page are live. A ZAP baseline scan is clean. |
-| **G4: Project close** | End of stabilisation | No open High findings. Ninety days of monitoring with alerts reviewed. Key rotation has been done once. The second restore test has passed. The security runbook is handed over. |
-
----
+| **G1: Safe to deploy** | End of Phase A (23 Dec) | F1–F5, F7–F10 and F19 fixed, with tests. CI runs SAST, a dependency audit and secret scanning. Branch protection is on. No real personal data has existed anywhere before this gate. |
+| **G2: Safe for real users** | End of Phase B (3 Jan) | Production matches §4.7. Sessions, deletion and export work. The audit log is live. A backup has been restored once. The privacy notice and terms are published, naming you as DPO. Every owner account (GitHub, Google Cloud, Cloudflare, Neon, Apple, Google Play, Expo) uses passkeys or 2FA. All Medium findings are fixed or scheduled with a date. |
+| **G3: Safe for the public** | Before launch (25 Jan) | Self-run security testing done (§4.18): ZAP full scan, MobSF, access matrix, Claude's full code review, ASVS Level 1 self-assessment. No open Critical or High findings. Store privacy labels and Play Data Safety match the privacy notice. `security.txt` and the disclosure page are live. DMARC at `p=reject`. Incident walk-through done. |
+| **G4: Project close** | 26 Feb 2027 | No open High findings. 30 days of monitoring with alerts reviewed. Second restore test and first key rotation done. Runbooks handed over. |
 
 ## 4. Controls, area by area
 
@@ -107,7 +107,7 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
 **Sign-in codes**
 - Six digits from `crypto.randomInt`. Store `HMAC-SHA256(pepper, lower(email) + ":" + code)`. The pepper is kept in Secrets Manager and is separate from the JWT keys.
 - Codes last 10 minutes, are single-use and allow 5 wrong tries. After that the code is dead and a new one is needed.
-- **Limits (Redis):**
+- **Limits (stored in Postgres; no Redis needed):**
   - At most 3 code requests per email per 15 minutes, and 10 per day.
   - At most 20 code requests per IP per hour.
   - At most 20 failed verifications per email per 24 hours, after which the email is locked for 1 hour and the owner is told by email.
@@ -131,7 +131,8 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
   - Only owners and admins invite people, edit rules for each talent, create packages and (later) manage billing.
   - Invites are single-use tokens that last 7 days, are bound to the invited email and are stored as hashes.
 - A fresh sign-in (within 10 minutes) is needed to transfer ownership, change billing, or delete the organisation.
-- **Passkeys** (WebAuthn) are offered to all users in the stabilisation phase. Organisation owners are strongly encouraged to use them; once 80% of owners have one, they become required.
+- At launch each organisation has one user; team accounts with these roles follow after launch.
+- **Passkeys** (WebAuthn) are offered to all users after launch. Organisation owners are strongly encouraged to use them; once 80% of owners have one, they become required.
 - **Singpass/Myinfo** (after launch) confirms a talent's name and age without our collecting NRIC numbers.
 
 **Sign in with Apple** is only required if we add third-party sign-in such as Google. Email codes alone don't trigger the rule. Re-check the guideline before submission.
@@ -148,20 +149,22 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
 ### 4.3 Organisation verification
 
 1. Sign-up collects the UEN, legal name and a work email domain. For agencies, it also collects the MOM employment agency licence number where they hold one.
-2. A verifier checks:
-   - the business is live in ACRA, using BizFile+ (manual at first, through the BizFile API once the volume justifies it)
-   - the name matches
-   - the email domain matches the company's website
-   - the licence is in the MOM employment agency directory, where one is given
-3. Each check, with its evidence, is recorded in `org_verifications` and the audit log. Two-person approval is required for organisations whose domain doesn't match.
-4. **Disputes:** a second registration of the same UEN goes to review, not to "taken". The verified owner wins.
-5. Organisations are re-verified every 12 months, and straight away when the name changes.
-6. **Kill switch:** suspending an organisation ends every member's sessions, hides its castings and freezes its threads (talent still see the warning).
-7. **Limits for new organisations** in their first 30 days: 3 open castings, and 50 new conversations a day.
+2. **Automatic check** against ACRA's free entity data on data.gov.sg: the UEN exists, is live, and the name matches. The admin page shows the result next to each request.
+3. **You decide** in the admin page:
+   - approve when the ACRA check passes and the email domain matches the company's website
+   - otherwise ask for documents (a BizFile extract uploaded through the app) before approving
+
+   There's only one reviewer, so mismatches never get approved on judgement alone.
+4. Each decision, with its evidence, is recorded in `org_verifications` and the audit log.
+5. **Disputes:** a second registration of the same UEN goes to review, not to "taken". The verified owner wins.
+6. Organisations are re-verified every 12 months, and straight away when the name changes.
+7. **Kill switch:** suspending an organisation ends every member's sessions, hides its castings and freezes its threads (talent still see the warning).
+8. **Limits for new organisations** in their first 30 days: 3 open castings, and 50 new conversations a day.
 
 ### 4.4 Privacy and personal data (PDPA)
 
-- **DPO:** appoint one before beta and publish their contact details (Phase B).
+- **DPO:** you, as Maak's owner, published as `dpo@talented.sg` before G2. You don't have to be in Singapore, but should answer within Singapore working days (confirm with PDPC guidance).
+- **UK GDPR:** Maak is UK-established, so the privacy notice also covers UK GDPR (lawful bases, rights, complaints to the ICO). Check whether Maak must pay the ICO data protection fee (ROADMAP B0.5).
 - **Notices and consent:**
   - The privacy notice is shown at sign-up. Each user's consent records the notice version and date.
   - Marketing email is opt-in and separate.
@@ -180,20 +183,20 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
   2. A 14-day grace period, during which signing in cancels the deletion.
   3. Then personal data is removed. Other people's records keep an anonymised "Former member". Media is deleted from storage and the CDN.
   4. Sessions end immediately.
-- **Transfers abroad:** data is hosted in Singapore (AWS `ap-southeast-1`). Each processor outside Singapore is listed in the notice and covered by a data processing agreement: Expo push, Postmark, Sentry, Stripe and Vercel.
+- **Where data lives:** Singapore. The database is on Neon in Singapore, the API and website on Google Cloud Run in Singapore (`asia-southeast1`), and photos on Cloudflare R2 with an Asia-Pacific location.
+- **Transfers abroad:** each processor is listed in the notice and its standard data processing terms are accepted: Google Cloud, Neon, Cloudflare, Resend, Expo, Sentry and, later, Stripe. Maak (UK) can access the data to run the service, which is itself a transfer the notice must explain.
 - **Retention:** see §5. Deletion jobs run daily.
 
 ### 4.5 Photos, video and self-tapes
 
-- **Uploads:** the client asks the API for a **presigned S3 POST**. The bucket is private. Content type is restricted to JPEG, PNG, HEIC or MP4/MOV, with size limits of 15 MB for images and 300 MB for video, and a key the server chooses.
-- **Processing pipeline:** S3 event → worker. The worker:
-  1. Checks magic bytes.
-  2. Scans for malware (GuardDuty Malware Protection for S3).
-  3. **Re-encodes** images with `sharp` (this strips EXIF and GPS) and transcodes video with MediaConvert.
-  4. Runs automated moderation (Rekognition moderation labels). Anything over the threshold goes to the moderation queue.
-  5. Only then marks the file `ready`.
-- **Serving:** through CloudFront with signed URLs that last 10 minutes or less. Nothing is public. Package pages use signed URLs too.
-- **Limits:** 12 photos and 1 reel per profile; 3 self-tapes per application.
+- **At launch, images only.** Self-tapes stay as links from YouTube, Vimeo or Google Drive (F10) until video upload follows after launch.
+- **Uploads** go through the API with limits on type (JPEG, PNG, HEIC) and size (10 MB). The API:
+  1. Checks the file's magic bytes.
+  2. **Re-encodes** the image with `sharp`, which strips EXIF and GPS data and neutralises malformed files.
+  3. Stores the result in a **private** R2 bucket under a key the server chooses.
+- **Serving:** through signed links that expire within 10 minutes. Nothing is public. Photos are visible to verified organisations only.
+- **Moderation:** reports go to your admin queue. Automated nudity detection isn't affordable on free tiers; the mitigations are verified-only visibility, report and block, and suspension. Add automated moderation after launch.
+- **Limits:** 6 photos per profile at launch.
 
 ### 4.6 Messaging, trust and safety
 
@@ -204,7 +207,7 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
   - flagged media
   - organisation disputes
 
-  Each has service levels: held messages within 4 working hours, reports within 24 hours.
+  With one reviewer, the targets are: held messages and reports within 24 hours (twice-daily checks in launch week). **Held messages stay hidden until reviewed**, so a slow review never exposes talent to a scam message. The app tells users to call the police on 999 if they feel unsafe.
 - **Screening:** the rule list in `packages/core/src/safety.ts` stays (maintained by trust and safety, with test cases for every rule). Add:
   - link warnings ("You're leaving Talented")
   - a first-contact rate limit
@@ -213,39 +216,34 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
 - **No attachments in messages** until the media pipeline (§4.5) covers them.
 - **Transparency:** senders see "held for review"; recipients see a safety note, never the content.
 
-### 4.7 Infrastructure (AWS Singapore)
+### 4.7 Infrastructure (free tiers, Singapore)
 
-- **Accounts:** AWS Organizations with `security`, `staging` and `prod` accounts. Single sign-on (IAM Identity Center) with hardware-key MFA. No IAM users and no long-lived access keys.
-- **Infrastructure as code:** Terraform for everything, with plans reviewed in pull requests and applies run from CI.
-- **Network:**
-  - A VPC with private subnets for compute, the database and Redis.
-  - Public access only through an ALB, with AWS WAF managed rules and rate rules.
-  - No SSH; admin access through SSM Session Manager.
-- **Compute:** the API on ECS Fargate, with at least 2 tasks across availability zones. Each task has a least-privilege role, a read-only root filesystem and a non-root user.
-- **Database:**
-  - RDS Postgres 17, encrypted with KMS, Multi-AZ in production.
-  - `rds.force_ssl=1`, no public access.
-  - 14-day point-in-time recovery, and a daily snapshot copied to the `security` account through AWS Backup.
-- **Cache:** ElastiCache Redis, used for rate limits, with in-transit encryption and an auth token.
-- **Storage:** S3 with Block Public Access, SSE-KMS and versioning on media; served through CloudFront with OAC.
-- **Detection:** CloudTrail across all accounts, GuardDuty, Security Hub (AWS Foundational Best Practices) and AWS Config. Findings go to the security channel.
-- **Website:** on Vercel, Singapore region. It only reads public endpoints and has no secrets beyond `API_URL`. If Vercel is ever a concern, it moves to CloudFront plus Lambda.
+- **Accounts:** every provider account (Google Cloud, Neon, Cloudflare, Resend, Expo, Sentry, GitHub, Apple, Google Play) is owned by a Maak email you control, with passkeys or authenticator-app 2FA. Claude gets scoped access for deploys only, never owner rights.
+- **Infrastructure as code:** Terraform for Google Cloud, Neon and Cloudflare, reviewed in pull requests and applied from CI.
+- **Environments:** separate staging and production projects, each with its own database, bucket and secrets.
+- **API and website:** Google Cloud Run in `asia-southeast1`. Each service runs as its own service account with only the permissions it needs, as a non-root user, with no SSH access. Minimum instances is 0 to stay free (a short cold start is the trade-off).
+- **Database:** Neon Postgres in Singapore, TLS required, used through a pooled connection string. Separate roles for the app (no DDL) and migrations.
+- **Photos:** Cloudflare R2, private bucket, access through signed links only.
+- **Mobile web:** Cloudflare Pages with headers set in `_headers`.
+- **Edge protection:** Cloudflare's free DDoS protection and Turnstile; rate limits in the API regardless of the edge.
+- **Detection:** Google Cloud audit logs on, Security Command Center's free tier findings reviewed weekly, GitHub Dependabot alerts on.
+- **Budget alerts** at US$1 on Google Cloud and Cloudflare, so a free-tier overrun is noticed straight away.
 
 ### 4.8 API hardening
 
-- `@fastify/helmet`, a CORS allow-list (F8), `bodyLimit` of 100 KB (uploads go directly to S3), and request timeouts.
-- **Rate limits** (`@fastify/rate-limit` with Redis):
+- `@fastify/helmet`, a CORS allow-list (F8), `bodyLimit` of 100 KB (10 MB on the photo upload route only), and request timeouts.
+- **Rate limits** (`@fastify/rate-limit` with a Postgres-backed store):
   - 300 requests per minute per user overall
   - stricter limits on auth (§4.1), Scout, package views, posting, messaging and invites
 - **Pagination** on every list, with a maximum page size of 50.
 - **Fixed outbound hosts.** Only these are allowed:
   - Expo push
-  - Postmark
-  - Stripe
-  - BizFile (later)
+  - Resend
+  - data.gov.sg (ACRA entity data)
+  - Stripe (later)
 
   User-supplied URLs are never fetched (no SSRF).
-- **Webhooks** (Stripe, Postmark) have their signatures checked, events are processed idempotently using the event id, and replays are rejected.
+- **Webhooks** (Resend, later Stripe) have their signatures checked, events are processed idempotently using the event id, and replays are rejected.
 - **Errors:** generic messages for 500s (already done), a request id in every response, no stack traces.
 - **Migrations:** they must stay compatible with the previous release (expand then contract) and are reviewed by a second engineer.
 
@@ -276,34 +274,35 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
 
 - **Pino redaction:** `req.headers.authorization`, `req.headers.cookie`, `body.code`, `body.token`, and any `/public/packages/:token` or invite token in URLs (rewritten to `:redacted`). Email addresses are only logged as an HMAC hash.
 - **Sentry** for the API, web and apps, with `beforeSend` scrubbing using the same rules. Session replay stays off.
-- **Alerts** (CloudWatch → PagerDuty or Opsgenie → on-call phone):
+- **Alerts** (Sentry and UptimeRobot, both free, sending to your phone):
   - 5xx rate above 1%
   - p95 latency above 1 second
   - sign-in code requests above 3× the baseline
   - failed verifications above 3× the baseline
   - held messages above 3× the baseline
-  - any GuardDuty High finding
-  - backup failure
+  - backup job failure
+  - a free-tier usage or budget alert
 - **`audit_log` table:** `id, at, actor_id, actor_role, action, target_type, target_id, reason, ip_prefix, metadata`.
   - The application role may only `INSERT` and `SELECT` (no `UPDATE` or `DELETE` grants).
   - It covers every admin action, verification decision, suspension, role change, data export, deletion and package creation or revocation.
-- **Retention:** application logs 30 days; security and audit logs 1 year (audit 2 years); CloudTrail 1 year.
+- **Retention:** application logs 30 days (Cloud Logging default); audit log 2 years in the database; Google Cloud audit logs at their default retention.
 
-### 4.12 Admin console
+### 4.12 Admin page
 
-- A separate app at `admin.` that isn't linked from anywhere public. It uses SSO through the company's Google Workspace with **hardware security keys required**. Access is limited to the company network or a device-checking proxy such as Cloudflare Access.
-- **Roles:** `verifier`, `moderator`, `support`, `admin`. Each sees only what their work needs.
-- **Viewing a private conversation** needs a reason (for example a report id) and is logged. There is no bulk export from the console.
-- Staff leaving: access is removed the same day, and the keys they could reach are rotated.
+- At `admin.talented.sg`, not linked from anywhere public. Only your email is on the admin allow-list.
+- Sign-in needs your email code **and** an authenticator-app code (TOTP). Admin sessions last 8 hours at most.
+- It covers organisation verification, suspensions, held messages, reports and user lookup. Viewing a private conversation needs a reason (for example a report id) and is logged.
+- There's no bulk export from the admin page.
+- Every action is written to the audit log.
 
 ### 4.13 Secrets
 
-- AWS Secrets Manager for each environment. The website and EAS hold only what they need.
+- Google Secret Manager for each environment. Cloudflare Pages and EAS hold only public configuration.
 - **Rotation:**
-  - Database credentials every 90 days (automatic)
+  - Database credentials every 90 days
   - JWT keys every 90 days with `kid` overlap
   - The sign-in pepper only on compromise (rotating it invalidates live codes, which is acceptable)
-  - Postmark and Stripe keys when staff leave
+  - Resend and (later) Stripe keys whenever someone's access ends
 - **Leak prevention:** GitHub secret scanning with push protection, and gitleaks in CI and as a pre-commit hook.
 
 ### 4.14 Source code, CI and supply chain
@@ -323,26 +322,27 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
   - gitleaks
   - a CycloneDX SBOM for each release
 - **Dependencies:** Renovate weekly, grouped. Every new dependency is checked for maintenance, licence and install scripts. `pnpm.onlyBuiltDependencies` stays an allow-list (already done).
-- **Deploys:** GitHub OIDC to AWS (no stored keys). Staging deploys automatically; production deploys need a manual approval.
+- **Deploys:** GitHub Actions to Google Cloud through Workload Identity Federation (no stored keys). Staging deploys automatically; production deploys need your approval.
 - **DAST:** an OWASP ZAP baseline scan against staging, nightly.
 
-### 4.15 Payments (Phase E)
+### 4.15 Payments (after launch)
 
-- Stripe Checkout, Billing and the Customer Portal (hosted pages), so card data never reaches our servers (PCI DSS SAQ A).
+- Billing stays off at launch (free during early access). When it's switched on: a Stripe account under Maak, with Stripe Checkout, Billing and the Customer Portal (hosted pages), so card data never reaches our servers (PCI DSS SAQ A). Check Singapore GST and UK VAT treatment with an accountant first.
 - Stripe webhooks follow §4.8. Plan limits are enforced on the server.
 - The apps show plan status only, with no purchase links (store rules; see PLAN §9.5).
-- The Stripe account uses hardware-key MFA for every user, and restricted API keys per service.
+- The Stripe account uses passkeys or 2FA, and restricted API keys per service.
 
 ### 4.16 Backups and disaster recovery
 
-- **Targets:** data loss of 5 minutes at most (RPO, from point-in-time recovery), and service back within 4 hours (RTO).
-- **Restore test:** before beta, then every quarter. Restore the production snapshot into an isolated account, run the smoke tests, record how long it took, then destroy it.
+- **Backups:** Neon's built-in restore window, plus a **nightly encrypted `pg_dump`** to a separate private R2 bucket through GitHub Actions. The encryption key is held in GitHub secrets and in your password manager, never next to the backups. Dumps are kept for 30 days.
+- **Targets:** data loss of 24 hours at most (better inside Neon's restore window), and service back within 8 hours.
+- **Restore test:** before G2, before G4, then every quarter. Restore into a scratch database, run the smoke tests, record how long it took, then delete it.
 - **Runbooks:**
   - database restore
-  - region outage (re-deploy from Terraform in another region, from the cross-account snapshot)
+  - a provider outage or a free tier ending (re-deploy elsewhere from the infrastructure code and the latest dump)
   - leaked secret
   - lost domain or DNS
-  - an Expo or Postmark outage
+  - an Expo or Resend outage
 
 ### 4.17 Incident response and breach notification
 
@@ -350,26 +350,31 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
   - **SEV1:** personal data exposed, or the service down
   - **SEV2:** a security control failing, but no known exposure
   - **SEV3:** suspicious activity
-- **On-call:** a weekly rota covering the tech lead and both back-end engineers; the founder is the escalation point.
+- **Who:** you are on call; alerts reach your phone. For anything SEV1 or SEV2, open a session with Claude straight away; the runbook has the exact steps for each case.
 - **Response steps:**
-  1. **Contain:** revoke sessions or keys, suspend accounts, block IPs.
-  2. **Preserve evidence:** snapshots and logs.
+  1. **Contain:** revoke sessions or keys, suspend accounts, switch on maintenance mode.
+  2. **Preserve evidence:** a database branch or snapshot, and exported logs.
   3. **Assess.**
   4. **Notify.**
   5. **Recover.**
-  6. **Post-mortem within 5 working days.**
-- **PDPA data breach rules (confirm with the lawyer):**
-  - Assess a suspected breach as soon as possible, within **30 days** of becoming aware.
-  - If it's notifiable (likely significant harm, or **500 or more people**), tell the **PDPC within 3 calendar days** of deciding that.
-  - Tell the affected people as soon as practicable when significant harm is likely.
-  - Templates for both are kept in the runbook.
-- **Tabletop exercise** before public launch (Gate 3). Scenario: a scam agency gets verified and messages 200 talent.
+  6. **Write-up within 5 working days.**
+- **Notification deadlines (confirm both when legal advice is affordable):**
+  - **Singapore PDPA:** assess a suspected breach within **30 days**. If it's notifiable (likely significant harm, or **500 or more people**), tell the **PDPC within 3 calendar days** of deciding that, and tell affected people as soon as practicable.
+  - **UK GDPR** (if it applies to Maak): tell the **ICO within 72 hours** of becoming aware, unless the breach is unlikely to risk people's rights; tell people without undue delay when the risk is high.
+  - Claude drafts the templates for both into the runbook before G3.
+- **Walk-through** before launch (G3). Scenario: a scam agency gets verified and messages 200 talent.
 
 ### 4.18 Vulnerability disclosure and testing
 
-- `security@` mailbox, `security.txt`, and a disclosure page with safe harbour. Reports are acknowledged within 2 working days.
-- **External penetration test** before public launch, covering the API, web, admin, iOS and Android. It's scoped from this document, findings are retested after fixes, and it's repeated every year and after major changes.
-- **Bug bounty:** consider a private programme 6 months after launch.
+- `security@talented.sg`, `security.txt`, and a disclosure page with safe harbour. Reports are acknowledged within 2 working days.
+- **Before launch, self-run testing** (no budget for an independent test yet):
+  - OWASP ZAP full scan of staging, and a nightly baseline scan
+  - MobSF static scans of the iOS and Android builds
+  - the access matrix test on every pull request
+  - a full code security review by Claude
+  - an OWASP ASVS Level 1 self-assessment, recorded in the repository
+- **What's left:** self-testing misses things an independent tester would catch. **Book an independent penetration test once there's revenue**, and in any case before billing goes live.
+- **Bug bounty:** consider a private programme once the independent test is done.
 
 ---
 
@@ -380,18 +385,18 @@ A phase isn't finished until its gate passes. The tech lead signs each gate; the
 | Email, name | `users` | The user; organisations they deal with (name only) | Until account deletion | Deletion job |
 | Adult confirmation, birth year | `users` | Nobody (used for checks only) | Until account deletion | Deletion job |
 | Talent profile (age range, height, languages, region) | `talent_profiles` | Verified organisations; Scout only with opt-in | Until account deletion | Deletion job |
-| Photos, reels, self-tapes | S3 media bucket | Verified organisations through signed URLs | Until removed or the account is deleted; self-tapes 12 months after the casting closes | Lifecycle rule plus deletion job |
+| Photos (self-tapes are links at launch) | R2 media bucket | Verified organisations through signed links | Until removed or the account is deleted | Deletion job |
 | Applications and history | `applications` | Talent, the posting organisation, the linked agency | 24 months after the casting closes, then anonymised | Nightly job |
 | Messages and invites | `messages` | Thread participants | 24 months after the last message, then deleted | Nightly job |
-| Held and reported content | `messages`, `reports` | Moderators | 24 months after a decision | Nightly job |
+| Held and reported content | `messages`, `reports` | You (moderator) | 24 months after a decision | Nightly job |
 | Sign-in codes | `sign_in_codes` | Nobody | 10 minutes | Expiry check plus hourly purge |
 | Sessions | `sessions` | The user (device list) | 90 days after last use | Nightly job |
 | Packages | `packages` | The agency; the client through the link | 30 days after expiry | Nightly job |
 | Push tokens | `push_tokens` | Nobody | Until the device unregisters or signs out | Push receipts plus sign-out |
 | Notifications | `notifications` | The user | 90 days | Nightly job |
-| Organisation verification evidence | `org_verifications`, private S3 | Verifiers | The organisation's life plus 2 years | Manual review |
-| Audit log | `audit_log` | Admins | 2 years | Partition drop |
-| Application logs | CloudWatch | Engineers | 30 days | Log group retention |
+| Organisation verification evidence | `org_verifications`, private R2 | You (DPO and verifier) | The organisation's life plus 2 years | Manual review |
+| Audit log | `audit_log` | You | 2 years | Partition drop |
+| Application logs | Google Cloud Logging | You and Claude in sessions | 30 days | Log retention setting |
 | Billing records (later) | Stripe; `subscriptions` | Organisation owners and admins | As tax law requires (confirm, likely 5 years) | Manual |
 
-The retention periods are proposals. Confirm them with the lawyer during Phase B and put them in the privacy notice.
+The retention periods are proposals. They go into the privacy notice in Phase B; have a lawyer confirm them once there's revenue.
