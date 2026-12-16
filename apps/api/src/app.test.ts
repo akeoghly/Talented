@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { sql } from 'drizzle-orm';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { connect, type DbHandle } from './db';
@@ -27,13 +28,20 @@ afterAll(async () => { await app.close(); await handle.close(); });
 
 async function token(role: 'talent' | 'agency' | 'company') {
   const res = await app.inject({ method: 'POST', url: '/auth/demo', payload: { role } });
-  return res.json().token as string;
+  return res.json().accessToken as string;
 }
 async function signInAs(email: string) {
   await app.inject({ method: 'POST', url: '/auth/code', payload: { email } });
   const res = await app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: codes.get(email) } });
-  return res.json().token as string;
+  return res.json().accessToken as string;
 }
+/** Each test that hammers an endpoint uses its own client IP, so per-IP limits don't leak between tests. */
+let ipSeq = 10;
+const freshIp = () => `203.0.113.${ipSeq++}`;
+function post(url: string, payload: object, ip = '127.0.0.1') {
+  return app.inject({ method: 'POST', url, payload, remoteAddress: ip });
+}
+const wrong = (email: string) => (codes.get(email) === '000000' ? '111111' : '000000');
 function call(t: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, payload?: object) {
   return app.inject({ method, url, payload, headers: { authorization: `Bearer ${t}` } });
 }
@@ -55,7 +63,7 @@ describe('auth and onboarding', () => {
 
   it('rejects a wrong code and limits attempts', async () => {
     await app.inject({ method: 'POST', url: '/auth/code', payload: { email: 'guess@example.com' } });
-    const bad = await app.inject({ method: 'POST', url: '/auth/verify', payload: { email: 'guess@example.com', code: '000000' === codes.get('guess@example.com') ? '111111' : '000000' } });
+    const bad = await app.inject({ method: 'POST', url: '/auth/verify', payload: { email: 'guess@example.com', code: wrong('guess@example.com') } });
     expect(bad.json().error).toBe('wrong_code');
   });
 
@@ -68,6 +76,138 @@ describe('auth and onboarding', () => {
     expect(post.json().error).toBe('not_verified');
   });
 });
+
+describe('sign-in limits (F3, F7)', () => {
+  it('caps how many codes one email can be sent', async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 3; i++) expect((await post('/auth/code', { email: 'flood@example.com' }, ip)).statusCode).toBe(200);
+    const fourth = await post('/auth/code', { email: 'flood@example.com' }, ip);
+    expect(fourth.statusCode).toBe(429);
+    expect(fourth.json().error).toBe('rate_limited');
+    expect(Number(fourth.headers['retry-after'])).toBeGreaterThan(0);
+  });
+
+  it('caps code requests from one IP across many emails', async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 20; i++) expect((await post('/auth/code', { email: `spray${i}@example.com` }, ip)).statusCode).toBe(200);
+    expect((await post('/auth/code', { email: 'spray-last@example.com' }, ip)).statusCode).toBe(429);
+  });
+
+  it('stops guessing on one code after 5 tries', async () => {
+    const email = 'five@example.com';
+    await post('/auth/code', { email }, freshIp());
+    for (let i = 0; i < 5; i++) expect((await post('/auth/verify', { email, code: wrong(email) }, freshIp())).json().error).toBe('wrong_code');
+    const right = await post('/auth/verify', { email, code: codes.get(email) }, freshIp());
+    expect(right.json().error).toBe('too_many_attempts');
+  });
+
+  it('locks an email after 20 wrong codes, even across new codes, and emails the owner', async () => {
+    const email = 'brute@example.com';
+    let status = 0;
+    let error = '';
+    // A new code every 5 wrong tries; each request comes from a different IP, as a botnet would.
+    for (let i = 0; i < 20 && error !== 'locked'; i++) {
+      if (i % 5 === 0) {
+        await clearCodeLimits(email);
+        await post('/auth/code', { email }, freshIp());
+      }
+      const res = await post('/auth/verify', { email, code: wrong(email) }, freshIp());
+      status = res.statusCode;
+      error = res.json().error;
+    }
+    expect(status).toBe(429);
+    expect(error).toBe('locked');
+    expect(lockouts).toContain(email);
+    // Even the right code is refused while locked.
+    await clearCodeLimits(email);
+    await post('/auth/code', { email }, freshIp());
+    const res = await post('/auth/verify', { email, code: codes.get(email) }, freshIp());
+    expect(res.json().error).toBe('locked');
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(3000);
+  });
+
+  it('stores sign-in codes as keyed hashes, not plain SHA-256', async () => {
+    const email = 'hash@example.com';
+    await post('/auth/code', { email }, freshIp());
+    const { createHash } = await import('node:crypto');
+    const rows = await handle.db.execute(sql`select code_hash from sign_in_codes where email = ${email}`);
+    const stored = (Array.isArray(rows) ? rows : (rows as { rows: Array<{ code_hash: string }> }).rows)[0]!.code_hash;
+    expect(stored).not.toBe(createHash('sha256').update(codes.get(email)!).digest('hex'));
+    expect(stored).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe('sessions (F5)', () => {
+  async function signIn(email: string) {
+    await post('/auth/code', { email }, freshIp());
+    return (await post('/auth/verify', { email, code: codes.get(email), deviceLabel: 'Test phone' }, freshIp())).json() as { accessToken: string; refreshToken: string; expiresIn: number };
+  }
+
+  it('issues a 15-minute access token and a refresh token that works once', async () => {
+    const first = await signIn('rotate@example.com');
+    expect(first.expiresIn).toBe(900);
+    const second = (await post('/auth/refresh', { refreshToken: first.refreshToken })).json();
+    expect(second.refreshToken).not.toBe(first.refreshToken);
+    expect((await call(second.accessToken, 'GET', '/me')).statusCode).toBe(200);
+  });
+
+  it('revokes the whole session when a used refresh token comes back', async () => {
+    const first = await signIn('stolen@example.com');
+    const second = (await post('/auth/refresh', { refreshToken: first.refreshToken })).json();
+    // Pretend the reuse happens after the race window.
+    await handle.db.execute(sql`update refresh_tokens set used_at = now() - interval '1 minute' where used_at is not null`);
+    expect((await post('/auth/refresh', { refreshToken: first.refreshToken })).statusCode).toBe(401);
+    expect((await call(second.accessToken, 'GET', '/me')).json().error).toBe('session_ended');
+    expect((await post('/auth/refresh', { refreshToken: second.refreshToken })).statusCode).toBe(401);
+  });
+
+  it('signs out now, not when the token expires', async () => {
+    const s = await signIn('leaver@example.com');
+    expect((await call(s.accessToken, 'POST', '/auth/sign-out')).statusCode).toBe(200);
+    expect((await call(s.accessToken, 'GET', '/me')).statusCode).toBe(401);
+    expect((await post('/auth/refresh', { refreshToken: s.refreshToken })).statusCode).toBe(401);
+  });
+
+  it('signs out everywhere and lists live sessions', async () => {
+    const a = await signIn('everywhere@example.com');
+    await clearCodeLimits('everywhere@example.com');
+    const b = await signIn('everywhere@example.com');
+    const list = (await call(a.accessToken, 'GET', '/me/sessions')).json() as Array<{ current: boolean; deviceLabel: string }>;
+    expect(list).toHaveLength(2);
+    expect(list.filter((x) => x.current)).toHaveLength(1);
+    await call(a.accessToken, 'POST', '/auth/sign-out-all');
+    expect((await call(b.accessToken, 'GET', '/me')).statusCode).toBe(401);
+  });
+
+  it('refuses suspended users and members of suspended organisations straight away', async () => {
+    const s = await signIn('suspend-me@example.com');
+    await handle.db.execute(sql`update users set status = 'suspended' where email = 'suspend-me@example.com'`);
+    expect((await call(s.accessToken, 'GET', '/me')).json().error).toBe('account_unavailable');
+    const company = await token('company');
+    await handle.db.execute(sql`update orgs set suspended_at = now() where id = 'org_skyline'`);
+    try {
+      const kelvin = await signInAs('kelvin@example.com');
+      expect((await call(kelvin, 'GET', '/me')).json().error).toBe('org_suspended');
+      expect((await call(company, 'GET', '/me')).statusCode).toBe(200);
+    } finally {
+      await handle.db.execute(sql`update orgs set suspended_at = null where id = 'org_skyline'`);
+    }
+  });
+
+  it('rejects tokens signed with an unknown key or the wrong algorithm', async () => {
+    const { SignJWT } = await import('jose');
+    const forged = await new SignJWT({ sid: 'ses_x' }).setProtectedHeader({ alg: 'HS256', kid: 'nope' }).setSubject('u_daniel').setIssuer('talented-api').setExpirationTime('5m').sign(new TextEncoder().encode('x'.repeat(40)));
+    expect((await call(forged, 'GET', '/me')).statusCode).toBe(401);
+    const none = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from('{"sub":"u_daniel","sid":"x"}').toString('base64url')}.`;
+    expect((await call(none, 'GET', '/me')).statusCode).toBe(401);
+  });
+});
+
+async function clearCodeLimits(email: string) {
+  // Test helper: lets a test request more codes than the per-email limit allows, to reach the failure lockout.
+  await handle.db.execute(sql`delete from rate_limits where key like 'code:%' and key not like 'code:ip:%'`);
+  void email;
+}
 
 describe('castings and applications', () => {
   it('shows talent what they can do on each role', async () => {

@@ -1,9 +1,9 @@
 import type { FastifyRequest } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Role } from '@talented/core';
 import type { Config } from './config';
 import type { Db } from './db';
-import { orgs, users } from './db/schema';
+import { orgs, sessions, users } from './db/schema';
 import { forbidden, HttpError, readToken } from './http';
 import type { Services } from './services';
 
@@ -19,9 +19,19 @@ export type OrgRow = typeof orgs.$inferSelect;
 export async function currentUser(ctx: Ctx, req: FastifyRequest): Promise<UserRow> {
   const auth = await readToken(ctx.config, req);
   if (!auth) throw new HttpError(401, 'unauthenticated', 'Please sign in.');
-  const [user] = await ctx.db.select().from(users).where(eq(users.id, auth.id));
-  if (!user) throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
-  return user;
+  // One query checks the session is live, the user is active and their organisation isn't suspended (F5).
+  const [row] = await ctx.db.select({ user: users, session: sessions, orgSuspendedAt: orgs.suspendedAt })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .leftJoin(orgs, eq(orgs.id, users.orgId))
+    .where(and(eq(sessions.id, auth.sid), eq(sessions.userId, auth.id)));
+  if (!row || row.session.revokedAt || new Date(row.session.expiresAt).getTime() <= Date.now()) {
+    throw new HttpError(401, 'session_ended', 'Please sign in again.');
+  }
+  if (row.user.status !== 'active') throw new HttpError(403, 'account_unavailable', 'This account isn’t available. Contact support@talented.sg.');
+  if (row.orgSuspendedAt) throw new HttpError(403, 'org_suspended', 'Your organisation’s account is suspended. Contact support@talented.sg.');
+  req.authUser = auth;
+  return row.user;
 }
 
 export async function requireRole(ctx: Ctx, req: FastifyRequest, role: Role): Promise<UserRow> {

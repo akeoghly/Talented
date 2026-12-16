@@ -10,6 +10,8 @@ export const orgs = pgTable('orgs', {
   uen: text('uen').notNull(),
   verification: text('verification', { enum: ['unverified', 'pending', 'verified', 'rejected'] }).notNull().default('pending'),
   divisions: jsonb('divisions').$type<Category[]>(),
+  /** Kill switch: a suspended organisation can't act, and its members' sessions end. */
+  suspendedAt: ts('suspended_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [uniqueIndex('orgs_uen_idx').on(t.uen)]);
 
@@ -20,6 +22,8 @@ export const users = pgTable('users', {
   roles: jsonb('roles').$type<Role[]>().notNull().default([]),
   dateOfBirth: date('date_of_birth', { mode: 'string' }),
   orgId: text('org_id').references(() => orgs.id),
+  /** Checked on every request: suspended and deleted users are refused straight away. */
+  status: text('status', { enum: ['active', 'suspended', 'deleted'] }).notNull().default('active'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [uniqueIndex('users_email_idx').on(t.email)]);
 
@@ -43,6 +47,8 @@ export const talentProfiles = pgTable('talent_profiles', {
   photoCount: integer('photo_count').notNull().default(0),
   hasReel: boolean('has_reel').notNull().default(false),
   tone: integer('tone').notNull().default(0),
+  /** Scout only lists talent who opted in (SECURITY.md F4). */
+  openToRepresentation: boolean('open_to_representation').notNull().default(false),
 });
 
 export const representations = pgTable('representations', {
@@ -170,3 +176,31 @@ export const notifications = pgTable('notifications', {
   readAt: ts('read_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)]);
+
+/** One row per signed-in device. Refresh tokens rotate; reusing an old one revokes the session. */
+export const sessions = pgTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id),
+  deviceLabel: text('device_label'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  lastUsedAt: ts('last_used_at').notNull().defaultNow(),
+  /** Absolute limit, however active the session is. */
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
+  revokedReason: text('revoked_reason'),
+}, (t) => [index('sessions_user_idx').on(t.userId)]);
+
+/** Only SHA-256 hashes of refresh tokens are stored. */
+export const refreshTokens = pgTable('refresh_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  sessionId: text('session_id').notNull().references(() => sessions.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  usedAt: ts('used_at'),
+}, (t) => [index('refresh_tokens_session_idx').on(t.sessionId)]);
+
+/** Fixed-window counters for rate limits that must hold across API instances. */
+export const rateLimits = pgTable('rate_limits', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  resetAt: ts('reset_at').notNull(),
+});

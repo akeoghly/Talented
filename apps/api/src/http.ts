@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Config } from './config';
 
 export class HttpError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public retryAfterSec?: number) {
     super(message);
   }
 }
@@ -17,6 +17,8 @@ export const conflict = (message: string, code = 'conflict') => new HttpError(40
 
 export interface AuthUser {
   id: string;
+  /** The session the access token belongs to. */
+  sid: string;
 }
 
 declare module 'fastify' {
@@ -25,13 +27,17 @@ declare module 'fastify' {
   }
 }
 
-export async function signToken(config: Config, userId: string): Promise<string> {
+const ISSUER = 'talented-api';
+
+/** A short-lived access token. Sessions are in sessions.ts. */
+export async function signToken(config: Config, userId: string, sessionId: string, ttlSec: number): Promise<string> {
   const { kid, key } = config.jwtKeys.current;
-  return new SignJWT({})
+  return new SignJWT({ sid: sessionId })
     .setProtectedHeader({ alg: 'HS256', kid })
+    .setIssuer(ISSUER)
     .setSubject(userId)
     .setIssuedAt()
-    .setExpirationTime('30d')
+    .setExpirationTime(`${ttlSec}s`)
     .sign(key);
 }
 
@@ -44,8 +50,8 @@ export async function readToken(config: Config, req: FastifyRequest): Promise<Au
       const match = keys.find((k) => k.kid === h.kid);
       if (!match) throw new Error('unknown key');
       return match.key;
-    }, { algorithms: ['HS256'] });
-    return payload.sub ? { id: payload.sub } : undefined;
+    }, { algorithms: ['HS256'], issuer: ISSUER });
+    return payload.sub && typeof payload.sid === 'string' ? { id: payload.sub, sid: payload.sid } : undefined;
   } catch {
     return undefined;
   }
@@ -61,7 +67,10 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T
 }
 
 export function sendError(err: unknown, reply: FastifyReply) {
-  if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+  if (err instanceof HttpError) {
+    if (err.retryAfterSec) reply.header('retry-after', String(err.retryAfterSec));
+    return reply.status(err.status).send({ error: err.code, message: err.message });
+  }
   const status = (err as { statusCode?: number }).statusCode;
   if (status && status < 500) return reply.status(status).send({ error: 'bad_request', message: (err as Error).message });
   reply.log.error(err);

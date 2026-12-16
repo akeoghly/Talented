@@ -1,50 +1,77 @@
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { DEMO_ACCOUNTS, orgSignUpSchema, signInSchema, talentSignUpSchema, verifyCodeSchema, isAdult, MIN_AGE } from '@talented/core';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { currentUser } from '../context';
-import { orgs, pushTokens, representations, signInCodes, talentProfiles, users } from '../db/schema';
-import { conflict, HttpError, notFound, parse, signToken } from '../http';
+import { orgs, pushTokens, representations, sessions, signInCodes, talentProfiles, users } from '../db/schema';
+import { conflict, HttpError, notFound, parse } from '../http';
+import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey } from '../ratelimit';
+import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
 import { newId, today } from '../ids';
 
-const hash = (code: string) => createHash('sha256').update(code).digest('hex');
 const CODE_TTL_MS = 10 * 60 * 1000;
+/** Wrong tries allowed on one code. */
 const MAX_ATTEMPTS = 5;
+/** Wrong tries allowed per email across all codes in 24 hours, before a 1-hour lockout. */
+const MAX_FAILURES_PER_DAY = 20;
 
 export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, config, services } = ctx;
+
+  /** HMAC with a server-side pepper, so a leaked table can't be reversed (F7). */
+  const codeHash = (email: string, code: string) => createHmac('sha256', config.codePepper).update(`${email}:${code}`).digest('hex');
+  const who = (email: string) => subjectKey(config.codePepper, email);
 
   // Email sign-in: a six-digit code, no passwords.
   app.post('/auth/code', async (req) => {
     const { email } = parse(signInSchema, req.body);
     const normalized = email.toLowerCase();
+    const slow = 'Too many codes requested. Please wait a little and try again.';
+    // Limits stop code guessing by re-requesting, and stop the endpoint being used to flood an inbox (F3).
+    await enforce(db, `code:ip:${req.ip}`, 20, HOUR, slow);
+    await enforce(db, `code:15m:${who(normalized)}`, 3, 15 * MINUTE, slow);
+    await enforce(db, `code:day:${who(normalized)}`, 10, DAY, slow);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
-    await db.insert(signInCodes).values({ email: normalized, codeHash: hash(code), attempts: 0, expiresAt })
-      .onConflictDoUpdate({ target: signInCodes.email, set: { codeHash: hash(code), attempts: 0, expiresAt } });
+    await db.insert(signInCodes).values({ email: normalized, codeHash: codeHash(normalized, code), attempts: 0, expiresAt })
+      .onConflictDoUpdate({ target: signInCodes.email, set: { codeHash: codeHash(normalized, code), attempts: 0, expiresAt } });
     await services.sendCode(normalized, code);
+    // The response is the same whether or not an account exists.
     return config.devLogin ? { sent: true, devCode: code } : { sent: true };
   });
 
   app.post('/auth/verify', async (req) => {
-    const { email, code } = parse(verifyCodeSchema, req.body);
+    const { email, code, deviceLabel } = parse(verifyCodeSchema.extend({ deviceLabel: z.string().trim().max(60).optional() }), req.body);
     const normalized = email.toLowerCase();
+    await enforce(db, `verify:ip:${req.ip}`, 60, HOUR);
+    const locked = await blockedFor(db, `lock:${who(normalized)}`);
+    if (locked) throw new HttpError(429, 'locked', 'Sign-in is paused for this email after too many wrong codes. Try again later.', locked);
     const [row] = await db.select().from(signInCodes).where(eq(signInCodes.email, normalized));
     if (!row || new Date(row.expiresAt).getTime() < Date.now()) throw new HttpError(400, 'code_expired', 'That code has expired. Ask for a new one.');
     if (row.attempts >= MAX_ATTEMPTS) throw new HttpError(429, 'too_many_attempts', 'Too many tries. Ask for a new code.');
-    const ok = timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(hash(code)));
+    const ok = timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(codeHash(normalized, code)));
     if (!ok) {
       await db.update(signInCodes).set({ attempts: row.attempts + 1 }).where(eq(signInCodes.email, normalized));
+      // Failures count per email across codes, so asking for a new code doesn't reset them.
+      const failures = await hit(db, `verify-fail:${who(normalized)}`, MAX_FAILURES_PER_DAY, DAY);
+      if (failures.count >= MAX_FAILURES_PER_DAY) {
+        await block(db, `lock:${who(normalized)}`, HOUR);
+        await db.delete(signInCodes).where(eq(signInCodes.email, normalized));
+        await services.sendLockout(normalized).catch((e) => req.log.warn({ err: e }, 'lockout email failed'));
+        throw new HttpError(429, 'locked', 'Sign-in is paused for this email after too many wrong codes. Try again later.', 3600);
+      }
       throw new HttpError(400, 'wrong_code', 'That code isn’t right.');
     }
     await db.delete(signInCodes).where(eq(signInCodes.email, normalized));
+    await clear(db, `verify-fail:${who(normalized)}`);
     let [user] = await db.select().from(users).where(eq(users.email, normalized));
     if (!user) {
       [user] = await db.insert(users).values({ id: newId('u'), email: normalized, roles: [] }).returning();
     }
-    return { token: await signToken(config, user!.id), isNew: user!.roles.length === 0 };
+    if (user!.status !== 'active') throw new HttpError(403, 'account_unavailable', 'This account isn’t available. Contact support@talented.sg.');
+    return { ...(await startSession(ctx, user!.id, deviceLabel)), isNew: user!.roles.length === 0 };
   });
 
   // Development only: one tap into a demo account for each role.
@@ -53,7 +80,33 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const { role } = parse(z.object({ role: z.enum(['talent', 'agency', 'company']) }), req.body);
     const [user] = await db.select().from(users).where(eq(users.email, DEMO_ACCOUNTS[role]));
     if (!user) throw notFound('The demo account');
-    return { token: await signToken(config, user.id) };
+    return { ...(await startSession(ctx, user.id, 'Demo')), isNew: false };
+  });
+
+  app.post('/auth/refresh', async (req) => {
+    await enforce(db, `refresh:ip:${req.ip}`, 120, HOUR);
+    const { refreshToken } = parse(z.object({ refreshToken: z.string().min(20).max(100) }), req.body);
+    return refreshSession(ctx, refreshToken);
+  });
+
+  app.post('/auth/sign-out', async (req) => {
+    await currentUser(ctx, req);
+    await revokeSession(ctx, req.authUser!.sid, 'signed_out');
+    return { ok: true };
+  });
+
+  app.post('/auth/sign-out-all', async (req) => {
+    const user = await currentUser(ctx, req);
+    await revokeAllSessions(ctx, user.id, 'signed_out_everywhere');
+    return { ok: true };
+  });
+
+  app.get('/me/sessions', async (req) => {
+    const user = await currentUser(ctx, req);
+    const rows = await db.select({ id: sessions.id, deviceLabel: sessions.deviceLabel, createdAt: sessions.createdAt, lastUsedAt: sessions.lastUsedAt })
+      .from(sessions).where(and(eq(sessions.userId, user.id), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date().toISOString())))
+      .orderBy(desc(sessions.lastUsedAt));
+    return rows.map((r) => ({ ...r, current: r.id === req.authUser!.sid }));
   });
 
   app.post('/me/talent', async (req) => {
