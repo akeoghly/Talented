@@ -62,10 +62,10 @@ export function buildSeed(today: string): SeedData {
     ['u_chloe', 'Chloe Ng', '2001-07-09', { playingAgeMin: 20, playingAgeMax: 26, heightCm: 170, languages: ['English', 'Mandarin'], workTypes: ['modelling'], region: 'North-East', photoCount: 12, hasReel: false, tone: 2 }],
     ['u_hafiz', 'Hafiz Rahman', '1990-09-30', { playingAgeMin: 30, playingAgeMax: 38, heightCm: 180, languages: ['English', 'Malay'], workTypes: ['acting', 'voiceover'], region: 'North', photoCount: 7, hasReel: true, tone: 5 }],
     ['u_priya', 'Priya Menon', '1995-04-18', { playingAgeMin: 26, playingAgeMax: 32, heightCm: 163, languages: ['English', 'Tamil', 'Hindi'], workTypes: ['acting', 'modelling'], region: 'Central', photoCount: 4, hasReel: false, tone: 4 }],
-    ['u_siti', 'Siti Aisyah', '2000-01-25', { playingAgeMin: 22, playingAgeMax: 28, heightCm: 168, languages: ['English', 'Malay'], workTypes: ['modelling', 'kol'], region: 'East', photoCount: 9, hasReel: true, tone: 3 }],
-    ['u_ravi', 'Ravi Kumar', '1988-12-03', { playingAgeMin: 34, playingAgeMax: 42, heightCm: 174, languages: ['English', 'Tamil'], workTypes: ['acting', 'extras'], region: 'West', photoCount: 5, hasReel: true, tone: 4 }],
+    ['u_siti', 'Siti Aisyah', '2000-01-25', { playingAgeMin: 22, playingAgeMax: 28, heightCm: 168, languages: ['English', 'Malay'], workTypes: ['modelling', 'kol'], region: 'East', photoCount: 9, hasReel: true, tone: 3, openToRepresentation: true }],
+    ['u_ravi', 'Ravi Kumar', '1988-12-03', { playingAgeMin: 34, playingAgeMax: 42, heightCm: 174, languages: ['English', 'Tamil'], workTypes: ['acting', 'extras'], region: 'West', photoCount: 5, hasReel: true, tone: 4, openToRepresentation: true }],
     ['u_junwei', 'Jun Wei Ong', '1994-06-11', { playingAgeMin: 28, playingAgeMax: 34, heightCm: 182, languages: ['English', 'Mandarin'], workTypes: ['modelling', 'acting'], region: 'Central', photoCount: 10, hasReel: true, tone: 2 }],
-    ['u_faizal', 'Faizal Ismail', '1991-03-08', { playingAgeMin: 30, playingAgeMax: 38, heightCm: 175, languages: ['English', 'Malay'], workTypes: ['acting'], region: 'North', photoCount: 6, hasReel: true, tone: 5 }],
+    ['u_faizal', 'Faizal Ismail', '1991-03-08', { playingAgeMin: 30, playingAgeMax: 38, heightCm: 175, languages: ['English', 'Malay'], workTypes: ['acting'], region: 'North', photoCount: 6, hasReel: true, tone: 5, openToRepresentation: true }],
   ];
 
   const users: User[] = [

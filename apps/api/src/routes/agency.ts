@@ -4,10 +4,11 @@ import { and, desc, eq, gte, inArray, lte, ne, notInArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { requireOrg, requireRole } from '../context';
-import { applications, availability, castingRoles, castings, messages, orgs, packages, representations, talentProfiles } from '../db/schema';
+import { applications, availability, castingRoles, castings, messages, orgs, packages, representations, talentProfiles, users } from '../db/schema';
 import { forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, newToken, today } from '../ids';
 import { ensureRepresentationThread } from '../threads';
+import { enforce, HOUR } from '../ratelimit';
 
 const ACTIVE = ['sent', 'viewed', 'shortlisted', 'callback'] as const;
 
@@ -129,9 +130,14 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     return { nudged: stale.length };
   });
 
-  /** Freelance talent (no active agency) for scouting. */
+  /**
+   * Scout: freelance talent who have chosen to be found (F4). Only verified
+   * agencies can search, results are capped, and searches are rate limited so the
+   * directory can't be scraped.
+   */
   app.get('/agency/scout', async (req) => {
-    await requireOrg(ctx, req, 'agency');
+    const { user } = await requireOrg(ctx, req, 'agency', { verified: true });
+    await enforce(db, `scout:${user.id}`, 120, HOUR, 'That’s a lot of searches. Please wait a little and try again.');
     const q = parse(z.object({
       language: z.string().optional(),
       ageMin: z.coerce.number().int().optional(),
@@ -140,13 +146,15 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     }), req.query);
     const represented = await db.selectDistinct({ id: representations.talentId }).from(representations).where(eq(representations.status, 'active'));
     const repIds = represented.map((r) => r.id);
-    const rows = await db.select().from(talentProfiles).where(repIds.length ? notInArray(talentProfiles.userId, repIds) : undefined);
+    const rows = await db.select().from(talentProfiles).innerJoin(users, eq(users.id, talentProfiles.userId))
+      .where(and(eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), repIds.length ? notInArray(talentProfiles.userId, repIds) : undefined))
+      .then((r) => r.map((x) => x.talent_profiles));
     return rows.filter((p) =>
       (!q.language || p.languages.includes(q.language)) &&
       (q.ageMin === undefined || p.playingAgeMax >= q.ageMin) &&
       (q.ageMax === undefined || p.playingAgeMin <= q.ageMax) &&
       (!q.workType || p.workTypes.includes(q.workType)),
-    ).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
+    ).slice(0, 50).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
   });
 
   // ---------- packages ----------

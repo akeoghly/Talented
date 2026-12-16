@@ -1,10 +1,10 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
-import { DEMO_ACCOUNTS, orgSignUpSchema, signInSchema, talentSignUpSchema, verifyCodeSchema, isAdult, MIN_AGE } from '@talented/core';
+import { DEMO_ACCOUNTS, orgSignUpSchema, signInSchema, talentSignUpSchema, verifyCodeSchema, isAdult, MIN_AGE, talentSettingsSchema } from '@talented/core';
 import { z } from 'zod';
 import type { Ctx } from '../context';
-import { currentUser } from '../context';
+import { currentUser, requireRole } from '../context';
 import { orgs, pushTokens, representations, sessions, signInCodes, talentProfiles, users } from '../db/schema';
 import { conflict, HttpError, notFound, parse } from '../http';
 import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey } from '../ratelimit';
@@ -156,6 +156,13 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       org: org ? { id: org.id, kind: org.kind, name: org.name, verification: org.verification } : null,
       representation: reps.find((r) => r.status === 'active') ?? null,
     };
+  });
+
+  app.patch('/me/talent/settings', async (req) => {
+    const user = await requireRole(ctx, req, 'talent');
+    const input = parse(talentSettingsSchema, req.body);
+    await db.update(talentProfiles).set({ openToRepresentation: input.openToRepresentation }).where(eq(talentProfiles.userId, user.id));
+    return input;
   });
 
   app.post('/me/push-token', async (req) => {

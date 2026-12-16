@@ -1,6 +1,29 @@
 import { z } from 'zod';
 import { isPlausibleUen } from './rules';
 
+/**
+ * Self-tape links (SECURITY.md F10). Only https links on video hosts that casting
+ * teams already use, so a link can't lead to a look-alike sign-in page or malware.
+ */
+export const SELF_TAPE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'vimeo.com', 'player.vimeo.com', 'drive.google.com'] as const;
+
+/** The host of an allowed self-tape link, or null when the link isn't allowed. */
+export function selfTapeHost(value: string): string | null {
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+  const host = url.hostname.toLowerCase();
+  return (SELF_TAPE_HOSTS as readonly string[]).includes(host) ? host : null;
+}
+
+export const selfTapeUrlSchema = z.string().trim().max(500)
+  .refine((v) => selfTapeHost(v) !== null, { message: 'Use an https link from YouTube, Vimeo or Google Drive' });
+
+export const talentSettingsSchema = z.object({
+  /** Opt in to being found by verified agencies in Scout (F4). Off by default. */
+  openToRepresentation: z.boolean(),
+});
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 
 export const signInSchema = z.object({
@@ -73,7 +96,7 @@ export const applySchema = z.object({
   roleId: z.string(),
   answer: z.string().max(500).optional(),
   confirmedDates: z.array(isoDate),
-  selfTapeUrl: z.url().optional(),
+  selfTapeUrl: selfTapeUrlSchema.optional(),
 });
 
 export const submitSchema = z.object({

@@ -5,7 +5,7 @@ export interface Me {
   user: { id: string; email: string; name: string; roles: Role[] };
   profile: null | {
     userId: string; displayName: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null;
-    languages: string[]; workTypes: string[]; region: string; bio: string | null; photoCount: number; hasReel: boolean; tone: number;
+    languages: string[]; workTypes: string[]; region: string; bio: string | null; photoCount: number; hasReel: boolean; tone: number; openToRepresentation: boolean;
   };
   org: null | { id: string; kind: 'agency' | 'company'; name: string; verification: string };
   representation: null | { agencyId: string; agencyName: string; directRule: string };
@@ -58,7 +58,7 @@ export interface OrgCasting extends CastingView {
 export interface Applicant {
   id: string; roleId: string; status: ApplicationStatus; source: 'direct' | 'agency_submission';
   talent: { id: string; name: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null; languages: string[]; tone: number; hasReel: boolean };
-  agency: { id: string; name: string } | null; hasSelfTape: boolean; answer: string | null; threadId: string | null; createdAt: string;
+  agency: { id: string; name: string } | null; hasSelfTape: boolean; selfTape: { url: string; host: string | null } | null; answer: string | null; threadId: string | null; createdAt: string;
 }
 
 export interface RosterWeek {

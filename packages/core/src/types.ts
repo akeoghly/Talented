@@ -48,6 +48,8 @@ export interface TalentProfile {
   hasReel: boolean;
   /** Tone index for placeholder portraits (0–5). */
   tone: number;
+  /** Visible to verified agencies in Scout. Off unless the talent turns it on. */
+  openToRepresentation?: boolean;
 }
 
 /** How an agency wants direct applications from one of its talent handled. */

@@ -155,3 +155,17 @@ describe('schemas and seed', () => {
     expect(s.messages.filter((m) => m.held).every((m) => screenMessage(m.body).hold)).toBe(true);
   });
 });
+
+describe('self-tape links (F10)', () => {
+  it('allows https links on known video hosts only', async () => {
+    const { selfTapeHost, applySchema } = await import('./schemas');
+    expect(selfTapeHost('https://youtu.be/abc123')).toBe('youtu.be');
+    expect(selfTapeHost('https://vimeo.com/123')).toBe('vimeo.com');
+    expect(selfTapeHost('https://drive.google.com/file/d/x/view')).toBe('drive.google.com');
+    for (const bad of [
+      'http://youtu.be/abc', 'https://youtube.com.evil.sg/x', 'https://evil.sg/?u=youtube.com', 'javascript:alert(1)',
+      'https://user:pw@youtu.be/x', 'https://youtu.be:8443/x', 'https://docs.google.com/forms/x', 'not a url',
+    ]) expect(selfTapeHost(bad)).toBeNull();
+    expect(applySchema.safeParse({ roleId: 'r', confirmedDates: [], selfTapeUrl: 'https://evil.sg/tape' }).success).toBe(false);
+  });
+});

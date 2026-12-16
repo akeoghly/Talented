@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   APPLY_BLOCK_MESSAGES, applySchema, canAgencySubmit, canTransition, clashes, decideDirectApplication, STATUS_LABEL,
-  statusChangeSchema, submitSchema,
+  selfTapeHost, statusChangeSchema, submitSchema,
 } from '@talented/core';
 import type { Ctx } from '../context';
 import { actingRole, currentUser, requireOrg, requireRole } from '../context';
@@ -136,6 +136,8 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
         // Representation is shown so the casting team knows who negotiates.
         agency: agency ? { id: agency.id, name: agency.name } : null,
         hasSelfTape: !!a.selfTapeUrl,
+        // The host is shown next to the link so the casting team knows where it leads (F10).
+        selfTape: a.selfTapeUrl ? { url: a.selfTapeUrl, host: selfTapeHost(a.selfTapeUrl) } : null,
         answer: a.answer,
         threadId: convos.find((t) => t.participantIds.includes(a.talentId))?.id ?? null,
         createdAt: iso(a.createdAt),

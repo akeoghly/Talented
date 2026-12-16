@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react-native';
+import { selfTapeHost } from '@talented/core';
 import { api } from '@/lib/api';
 import type { CastingView, RoleView } from '@/lib/types';
 import { shortDate } from '@/lib/format';
@@ -53,7 +54,8 @@ export default function Apply() {
   }
 
   const needTape = r.selfTape === 'required';
-  const ready = dates.length === allDates.length && (!needTape || /^https?:\/\//.test(tape.trim()));
+  const tapeOk = tape.trim() === '' || selfTapeHost(tape.trim()) !== null;
+  const ready = dates.length === allDates.length && tapeOk && (!needTape || tape.trim() !== '');
   return (
     <Screen footer={<>
       {send.error ? <Small style={{ color: colors.ink }}>⚠ {send.error.message}</Small> : null}
@@ -78,6 +80,7 @@ export default function Apply() {
         ) : null}
         {r.selfTape !== 'none' ? (
           <Field label={needTape ? 'Self-tape link (required)' : 'Self-tape link (optional)'} value={tape} onChangeText={setTape} autoCapitalize="none" keyboardType="url"
+            error={tapeOk ? undefined : 'Use an https link from YouTube, Vimeo or Google Drive.'}
             placeholder="https://" hint="A private YouTube, Vimeo or Drive link. In-app recording is coming." />
         ) : null}
         <View style={{ gap: 4 }}>

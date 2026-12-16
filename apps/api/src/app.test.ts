@@ -374,3 +374,41 @@ describe('public pages', () => {
     expect((await app.inject({ method: 'GET', url: '/public/castings/c_lookbook' })).json().client).toBe('a skincare brand');
   });
 });
+
+describe('browser and logging hygiene (F8, F9)', () => {
+  it('allows CORS only for configured origins, and native apps without an Origin', async () => {
+    const pre = (origin: string) => app.inject({ method: 'OPTIONS', url: '/me', headers: { origin, 'access-control-request-method': 'GET' } });
+    expect((await pre('http://localhost:8081')).headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    expect((await pre('https://evil.example')).headers['access-control-allow-origin']).toBeUndefined();
+    expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+  });
+
+  it('never logs package tokens, query strings or credentials', async () => {
+    const { redactUrl, loggerOptions } = await import('./app');
+    expect(redactUrl('/public/packages/AbC123secret')).toBe('/public/packages/:redacted');
+    expect(redactUrl('/public/packages/AbC123secret?x=1')).toBe('/public/packages/:redacted');
+    expect(redactUrl('/castings?token=abc')).toBe('/castings');
+    expect(loggerOptions.redact.paths).toContain('req.headers.authorization');
+    const logged = JSON.stringify(loggerOptions.serializers.req({ method: 'GET', url: '/public/packages/AbC123secret' }));
+    expect(logged).not.toContain('AbC123secret');
+  });
+});
+
+describe('Scout opt-in (F4)', () => {
+  it('only shows freelancers who opted in, to verified agencies', async () => {
+    const agency = await token('agency');
+    const ids = ((await call(agency, 'GET', '/agency/scout')).json() as Array<{ id: string }>).map((x) => x.id);
+    expect(ids.sort()).toEqual(['u_faizal', 'u_ravi', 'u_siti']);
+    const faizal = await signInAs('faizal@example.com');
+    expect((await call(faizal, 'PATCH', '/me/talent/settings', { openToRepresentation: false })).statusCode).toBe(200);
+    expect(((await call(agency, 'GET', '/agency/scout')).json() as Array<{ id: string }>).map((x) => x.id)).not.toContain('u_faizal');
+    await call(faizal, 'PATCH', '/me/talent/settings', { openToRepresentation: true });
+    expect((await call(await token('company'), 'GET', '/agency/scout')).statusCode).toBe(403);
+  });
+
+  it('refuses self-tape links that are not on the allowlist', async () => {
+    const t = await token('talent');
+    const res = await call(t, 'POST', '/applications', { roleId: 'r_host', confirmedDates: [], selfTapeUrl: 'https://evil.example/login' });
+    expect(res.statusCode).toBe(400);
+  });
+});

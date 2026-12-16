@@ -83,7 +83,7 @@ function ApplicantRow({ a, roleName, busy, onMove }: { a: Applicant; roleName?: 
           {roleName ? <Small>{roleName}</Small> : null}
           <Small style={{ color: colors.primary800 }}>{via}</Small>
           {a.hasSelfTape || t.hasReel ? (
-            <Row gap={4}><Video size={14} color={colors.muted} /><Small>{a.hasSelfTape ? 'Self-tape' : 'Reel'}</Small></Row>
+            <Row gap={4}><Video size={14} color={colors.muted} /><Small>{a.selfTape ? `Self-tape · ${a.selfTape.host ?? 'link'}` : 'Reel'}</Small></Row>
           ) : null}
         </View>
       </Row>

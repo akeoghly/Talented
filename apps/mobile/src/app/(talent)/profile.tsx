@@ -1,6 +1,8 @@
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { CalendarDays, ChevronRight, LogOut } from 'lucide-react-native';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Body, Divider, H1, H3, Label, Portrait, Row, Screen, Small } from '@/ui/kit';
 import { Verified } from '@/ui/cards';
@@ -13,7 +15,12 @@ const RULE: Record<string, string> = {
 };
 
 export default function Profile() {
-  const { me, signOut, switchRole } = useAuth();
+  const { me, signOut, switchRole, refresh } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const setOpen = async (open: boolean) => {
+    setSaving(true);
+    try { await api('/me/talent/settings', { method: 'PATCH', body: { openToRepresentation: open } }); await refresh(); } finally { setSaving(false); }
+  };
   const p = me?.profile;
   const others = (me?.user.roles ?? []).filter((r) => r !== 'talent');
   return (
@@ -36,7 +43,18 @@ export default function Profile() {
               <Row gap={6}><H3>{me.representation.agencyName}</H3><Verified /></Row>
               <Body style={{ color: colors.muted }}>{RULE[me.representation.directRule]}</Body>
             </>
-          ) : <Body style={{ color: colors.muted }}>Freelance. Verified agencies can find you in Scout.</Body>}
+          ) : (
+            <>
+              <Row gap={12} style={{ justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}>
+                  <H3>Open to representation</H3>
+                  <Small>{p?.openToRepresentation ? 'Verified agencies can find you in Scout and message you.' : 'Off: agencies can’t find you in Scout.'}</Small>
+                </View>
+                <Switch value={!!p?.openToRepresentation} disabled={saving} onValueChange={setOpen}
+                  trackColor={{ true: colors.primary, false: colors.line }} accessibilityLabel="Open to representation" />
+              </Row>
+            </>
+          )}
         </View>
         <View>
           <Item icon={<CalendarDays size={22} color={colors.ink} strokeWidth={1.75} />} label="My calendar" sub="Keep it current so your agency can submit you" onPress={() => router.push('/calendar')} />
