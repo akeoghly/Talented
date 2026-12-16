@@ -1,0 +1,128 @@
+import type { FastifyInstance } from 'fastify';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { messageInputSchema, screenMessage } from '@talented/core';
+import { z } from 'zod';
+import type { Ctx } from '../context';
+import { currentUser } from '../context';
+import { castings, messages, notifications, orgs, threadReads, threads, users } from '../db/schema';
+import { forbidden, HttpError, notFound, parse } from '../http';
+import { iso, newId, nowIso } from '../ids';
+
+export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
+  const { db, services } = ctx;
+
+  async function myThread(userId: string, threadId: string) {
+    const [t] = await db.select().from(threads).where(eq(threads.id, threadId));
+    if (!t) throw notFound('That conversation');
+    if (!t.participantIds.includes(userId)) throw forbidden();
+    return t;
+  }
+
+  /** Held messages are shown only to their sender and as a placeholder to others. */
+  function visible(m: typeof messages.$inferSelect, viewerId: string) {
+    if (!m.held || m.senderId === viewerId) return { ...m, createdAt: iso(m.createdAt) };
+    return { ...m, body: '', heldReasons: m.heldReasons, invite: null, createdAt: iso(m.createdAt) };
+  }
+
+  app.get('/threads', async (req) => {
+    const user = await currentUser(ctx, req);
+    const all = await db.select({ t: threads, c: castings }).from(threads).leftJoin(castings, eq(castings.id, threads.castingId))
+      .where(sql`${threads.participantIds} @> ${JSON.stringify([user.id])}::jsonb`);
+    if (!all.length) return [];
+    const ids = all.map((x) => x.t.id);
+    const msgs = await db.select().from(messages).where(inArray(messages.threadId, ids)).orderBy(desc(messages.createdAt));
+    const reads = await db.select().from(threadReads).where(and(eq(threadReads.userId, user.id), inArray(threadReads.threadId, ids)));
+    const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind, verified: orgs.verification })
+      .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, [...new Set(all.flatMap((x) => x.t.participantIds))]));
+    return all.map(({ t, c }) => {
+      const last = msgs.find((m) => m.threadId === t.id);
+      const readAt = reads.find((r) => r.threadId === t.id)?.readAt;
+      const others = people.filter((p) => t.participantIds.includes(p.id) && p.id !== user.id);
+      const unread = msgs.filter((m) => m.threadId === t.id && m.senderId !== user.id && (!readAt || m.createdAt > readAt)).length;
+      return {
+        id: t.id,
+        kind: t.kind,
+        subject: t.subject,
+        castingTitle: c?.title ?? null,
+        with: others.map((o) => ({ id: o.id, name: o.orgName ?? o.name, orgKind: o.orgKind, verified: o.verified === 'verified' })),
+        last: last ? visible(last, user.id) : null,
+        unread,
+        needsReply: !!last && last.senderId !== user.id && last.kind !== 'status' && !last.held,
+        heldOnly: !!last && last.held && last.senderId !== user.id,
+      };
+    }).sort((a, b) => (b.last?.createdAt ?? '').localeCompare(a.last?.createdAt ?? ''));
+  });
+
+  app.get('/threads/:id', async (req) => {
+    const user = await currentUser(ctx, req);
+    const { id } = req.params as { id: string };
+    const t = await myThread(user.id, id);
+    const rows = await db.select().from(messages).where(eq(messages.threadId, id)).orderBy(asc(messages.createdAt));
+    const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind })
+      .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, t.participantIds));
+    await db.insert(threadReads).values({ threadId: id, userId: user.id, readAt: nowIso() })
+      .onConflictDoUpdate({ target: [threadReads.threadId, threadReads.userId], set: { readAt: nowIso() } });
+    return {
+      id: t.id, kind: t.kind, subject: t.subject, castingId: t.castingId,
+      people: people.map((p) => ({ id: p.id, name: p.name, org: p.orgName, orgKind: p.orgKind })),
+      messages: rows.map((m) => visible(m, user.id)),
+    };
+  });
+
+  app.post('/threads/:id/messages', async (req) => {
+    const user = await currentUser(ctx, req);
+    const { id } = req.params as { id: string };
+    const t = await myThread(user.id, id);
+    const { body } = parse(messageInputSchema, req.body);
+    const screen = screenMessage(body);
+    const msgId = newId('m');
+    await db.insert(messages).values({ id: msgId, threadId: id, senderId: user.id, kind: 'text', body, held: screen.hold, heldReasons: screen.hold ? screen.reasons : null });
+    if (!screen.hold) {
+      await services.notify(t.participantIds.filter((p) => p !== user.id), { title: user.name || 'New message', body: body.slice(0, 120), link: `/thread/${id}` });
+    }
+    return { id: msgId, held: screen.hold, heldReasons: screen.reasons };
+  });
+
+  /** Casting side sends a callback invite; the exact address stays hidden until confirmed. */
+  app.post('/threads/:id/invite', async (req) => {
+    const user = await currentUser(ctx, req);
+    const { id } = req.params as { id: string };
+    const t = await myThread(user.id, id);
+    if (!user.orgId) throw forbidden('Only casting teams send callback invites.');
+    const input = parse(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),
+      durationMinutes: z.number().int().min(5).max(480), area: z.string().min(2).max(60), address: z.string().min(5).max(200),
+    }), req.body);
+    const msgId = newId('m');
+    await db.insert(messages).values({ id: msgId, threadId: id, senderId: user.id, kind: 'callback_invite', body: 'Callback invite', invite: { ...input, state: 'pending' } });
+    await services.notify(t.participantIds.filter((p) => p !== user.id), { title: 'Callback invite', body: `${input.date} ${input.time} · ${input.area}`, link: `/thread/${id}` });
+    return { id: msgId };
+  });
+
+  app.post('/messages/:id/respond', async (req) => {
+    const user = await currentUser(ctx, req);
+    const { id } = req.params as { id: string };
+    const { response } = parse(z.object({ response: z.enum(['confirmed', 'declined']) }), req.body);
+    const [m] = await db.select().from(messages).where(eq(messages.id, id));
+    if (!m || m.kind !== 'callback_invite' || !m.invite) throw notFound('That invite');
+    const t = await myThread(user.id, m.threadId);
+    if (m.senderId === user.id) throw forbidden('The talent responds to an invite.');
+    if (m.invite.state !== 'pending') throw new HttpError(409, 'already_answered', 'This invite has already been answered.');
+    await db.update(messages).set({ invite: { ...m.invite, state: response } }).where(eq(messages.id, id));
+    await db.insert(messages).values({ id: newId('m'), threadId: m.threadId, senderId: user.id, kind: 'status', body: response === 'confirmed' ? 'Callback confirmed' : 'Asked for another time' });
+    await services.notify(t.participantIds.filter((p) => p !== user.id), { title: response === 'confirmed' ? 'Callback confirmed' : 'Callback: another time asked', body: t.subject, link: `/thread/${t.id}` });
+    return { ok: true, address: response === 'confirmed' ? m.invite.address : null };
+  });
+
+  app.get('/notifications', async (req) => {
+    const user = await currentUser(ctx, req);
+    const rows = await db.select().from(notifications).where(eq(notifications.userId, user.id)).orderBy(desc(notifications.createdAt)).limit(50);
+    return rows.map((n) => ({ ...n, createdAt: iso(n.createdAt), readAt: iso(n.readAt) }));
+  });
+
+  app.post('/notifications/read', async (req) => {
+    const user = await currentUser(ctx, req);
+    await db.update(notifications).set({ readAt: nowIso() }).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)));
+    return { ok: true };
+  });
+}

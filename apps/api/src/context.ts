@@ -1,0 +1,53 @@
+import type { FastifyRequest } from 'fastify';
+import { eq } from 'drizzle-orm';
+import type { Role } from '@talented/core';
+import type { Config } from './config';
+import type { Db } from './db';
+import { orgs, users } from './db/schema';
+import { forbidden, HttpError, readToken } from './http';
+import type { Services } from './services';
+
+export interface Ctx {
+  db: Db;
+  config: Config;
+  services: Services;
+}
+
+export type UserRow = typeof users.$inferSelect;
+export type OrgRow = typeof orgs.$inferSelect;
+
+export async function currentUser(ctx: Ctx, req: FastifyRequest): Promise<UserRow> {
+  const auth = await readToken(ctx.config, req);
+  if (!auth) throw new HttpError(401, 'unauthenticated', 'Please sign in.');
+  const [user] = await ctx.db.select().from(users).where(eq(users.id, auth.id));
+  if (!user) throw new HttpError(401, 'unauthenticated', 'Please sign in again.');
+  return user;
+}
+
+export async function requireRole(ctx: Ctx, req: FastifyRequest, role: Role): Promise<UserRow> {
+  const user = await currentUser(ctx, req);
+  if (!user.roles.includes(role)) throw forbidden(`This needs a ${role} account.`, 'wrong_role');
+  return user;
+}
+
+/** An agency or company user, with their organisation. */
+export async function requireOrg(
+  ctx: Ctx,
+  req: FastifyRequest,
+  kind?: OrgRow['kind'],
+  opts: { verified?: boolean } = {},
+): Promise<{ user: UserRow; org: OrgRow }> {
+  const user = await currentUser(ctx, req);
+  if (!user.orgId) throw forbidden('Set up your organisation first.', 'no_org');
+  const [org] = await ctx.db.select().from(orgs).where(eq(orgs.id, user.orgId));
+  if (!org) throw forbidden('Set up your organisation first.', 'no_org');
+  if (kind && org.kind !== kind) throw forbidden(`This needs an ${kind} account.`, 'wrong_role');
+  if (opts.verified && org.verification !== 'verified') {
+    throw forbidden('Your organisation is being verified. You can post and message once it’s approved.', 'not_verified');
+  }
+  return { user, org };
+}
+
+export function actingRole(org: OrgRow): Role {
+  return org.kind === 'agency' ? 'agency' : 'company';
+}

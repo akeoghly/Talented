@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import { isPlausibleUen } from './rules';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
+
+export const signInSchema = z.object({
+  email: z.email(),
+});
+
+export const verifyCodeSchema = z.object({
+  email: z.email(),
+  code: z.string().regex(/^\d{6}$/),
+});
+
+export const talentSignUpSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  dateOfBirth: isoDate,
+  workTypes: z.array(z.enum(['acting', 'modelling', 'voiceover', 'hosting', 'extras', 'kol'])).min(1),
+  languages: z.array(z.string().min(2).max(30)).min(1),
+  region: z.string().trim().min(2).max(40),
+});
+
+export const orgSignUpSchema = z.object({
+  kind: z.enum(['agency', 'company']),
+  name: z.string().trim().min(2).max(120),
+  uen: z.string().trim().refine(isPlausibleUen, 'That doesn’t look like a Singapore UEN'),
+});
+
+export const usageSchema = z.object({
+  media: z.array(z.enum(['tv', 'online', 'social', 'ooh', 'print', 'cinema'])).min(1),
+  territory: z.string().min(2).max(40),
+  durationMonths: z.number().int().min(1).max(120),
+  exclusivity: z.string().max(140).optional(),
+});
+
+export const roleInputSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    description: z.string().max(600).optional(),
+    ageMin: z.number().int().min(18).max(99),
+    ageMax: z.number().int().min(18).max(99),
+    feeCents: z.number().int().min(0),
+    feeUnit: z.enum(['day', 'half_day', 'project', 'hour']),
+    feeNote: z.string().max(80).optional(),
+    shootDates: z.array(isoDate).min(1),
+    fittingDate: isoDate.optional(),
+    applicationMode: z.enum(['open', 'agency_only', 'direct_only', 'roster_only', 'roster_and_freelancers']),
+    languages: z.array(z.string()).optional(),
+    screeningQuestion: z.string().max(200).optional(),
+    selfTape: z.enum(['none', 'optional', 'required']),
+  })
+  .refine((r) => r.ageMax >= r.ageMin, { message: 'Age range is back to front', path: ['ageMax'] });
+
+export const castingInputSchema = z
+  .object({
+    title: z.string().trim().min(3).max(100),
+    category: z.enum(['tvc', 'ecom', 'print', 'kol', 'event', 'film', 'fashion', 'hosting']),
+    clientName: z.string().trim().max(120).optional(),
+    clientHidden: z.boolean().optional(),
+    clientDescriptor: z.string().trim().max(60).optional(),
+    closesAt: z.iso.datetime(),
+    usage: usageSchema,
+    location: z.string().trim().min(2).max(80),
+    agencyCommissionPct: z.number().min(0).max(50).optional(),
+    roles: z.array(roleInputSchema).min(1).max(10),
+  })
+  .refine((c) => !c.clientHidden || !!c.clientDescriptor, {
+    message: 'Describe the hidden client, e.g. “a skincare brand”',
+    path: ['clientDescriptor'],
+  });
+
+export const applySchema = z.object({
+  roleId: z.string(),
+  answer: z.string().max(500).optional(),
+  confirmedDates: z.array(isoDate),
+  selfTapeUrl: z.url().optional(),
+});
+
+export const submitSchema = z.object({
+  roleId: z.string(),
+  talentIds: z.array(z.string()).min(1).max(20),
+  note: z.string().max(500).optional(),
+});
+
+export const statusChangeSchema = z.object({
+  status: z.enum(['viewed', 'shortlisted', 'callback', 'booked', 'not_selected', 'withdrawn']),
+  note: z.string().max(300).optional(),
+});
+
+export const packageInputSchema = z.object({
+  title: z.string().trim().min(2).max(100),
+  clientName: z.string().trim().min(2).max(120),
+  talentIds: z.array(z.string()).min(1).max(30),
+  show: z.object({ photos: z.boolean(), sizes: z.boolean(), reels: z.boolean(), rates: z.boolean() }),
+  expiresInDays: z.number().int().min(1).max(60).default(14),
+});
+
+export const messageInputSchema = z.object({
+  body: z.string().trim().min(1).max(4000),
+});
+
+export const availabilityInputSchema = z.object({
+  days: z.array(z.object({ date: isoDate, state: z.enum(['booked', 'hold', 'free']), note: z.string().max(80).optional() })).max(120),
+});
+
+export type CastingInput = z.infer<typeof castingInputSchema>;
+export type RoleInput = z.infer<typeof roleInputSchema>;
+export type ApplyInput = z.infer<typeof applySchema>;
+export type SubmitInput = z.infer<typeof submitSchema>;
+export type PackageInput = z.input<typeof packageInputSchema>;
+export type StatusChangeInput = z.infer<typeof statusChangeSchema>;

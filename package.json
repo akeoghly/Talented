@@ -1,0 +1,21 @@
+{
+  "name": "talented",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @talented/api dev",
+    "dev:mobile": "pnpm --filter @talented/mobile start",
+    "dev:web": "pnpm --filter @talented/web dev",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

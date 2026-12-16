@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Talented",
+    "slug": "talented",
+    "scheme": "talented",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F5F3EF",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "sg.talented.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "sg.talented.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#6236E8",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      ["expo-splash-screen", { "backgroundColor": "#F5F3EF", "image": "./assets/splash-icon.png", "imageWidth": 120 }],
+      "expo-secure-store",
+      ["expo-notifications", { "color": "#6236E8" }]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

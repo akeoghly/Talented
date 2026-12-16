@@ -1,0 +1,46 @@
+import type { UsageTerms } from '@talented/core';
+
+/** Server-side only: the API base URL and the mobile web app URL. */
+export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
+export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:8081';
+
+export interface PublicRole {
+  id: string; name: string; description: string | null; ageMin: number; ageMax: number; fee: string; feeNote: string;
+  shootDates: string[]; fittingDate: string | null; applicationMode: string; languages: string[]; selfTape: string;
+}
+export interface PublicCasting {
+  id: string; title: string; category: string; status: string; closesAt: string; location: string; usage: UsageTerms;
+  usageShort: string; usageLong: string; posterType: 'agency' | 'company'; posterName: string; posterVerified: boolean;
+  client: string | null; agencyCommissionPct: number | null; roles: PublicRole[];
+}
+export interface PublicPackage {
+  title: string; agency: { name: string; verified: boolean }; clientName: string; expiresAt: string;
+  show: { photos: boolean; sizes: boolean; reels: boolean; rates: boolean };
+  talent: Array<{ id: string; name: string; tone: number; playingAge: string; heightCm?: number | null; languages?: string[]; photoCount?: number; hasReel?: boolean }>;
+}
+
+export type Result<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
+
+export async function get<T>(path: string, revalidate = 60): Promise<Result<T>> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, { next: { revalidate } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: res.status, message: body?.message ?? 'Something went wrong.' };
+    return { ok: true, data: body as T };
+  } catch {
+    return { ok: false, status: 503, message: 'Talented is unreachable right now. Try again in a minute.' };
+  }
+}
+
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function shortDate(d: string): string {
+  const x = new Date(d.length === 10 ? `${d}T00:00:00Z` : d);
+  return `${DAY[x.getUTCDay()]} ${x.getUTCDate()} ${MON[x.getUTCMonth()]}`;
+}
+export function closesIn(iso: string): string {
+  const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400_000);
+  if (days <= 0) return 'Closed';
+  return days === 1 ? 'Closes tomorrow' : `Closes in ${days} days`;
+}
+export const CATEGORY: Record<string, string> = { tvc: 'TVC', ecom: 'E-com', print: 'Print', kol: 'KOL', event: 'Event', film: 'Film', fashion: 'Fashion', hosting: 'Hosting' };
