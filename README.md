@@ -22,7 +22,7 @@ You need Node 22+ and pnpm 10 (`corepack enable`).
 pnpm install
 ```
 
-Start the API on http://localhost:4000. It uses an embedded Postgres (PGlite) in `apps/api/.data`, runs migrations and loads demo data, so there is nothing else to install.
+Start the API on http://localhost:4000. It uses an embedded Postgres (PGlite) in `apps/api/.data`, runs migrations and loads demo data, so there is nothing else to install. Settings are in [apps/api/.env.example](apps/api/.env.example); the API refuses to start on a server without safe ones.
 
 ```bash
 pnpm dev:api
@@ -34,10 +34,22 @@ Start the app. Press `w` for the browser, or scan the QR code with Expo Go.
 pnpm dev:mobile
 ```
 
-On a phone, point the app at your computer's address:
+The API only listens on your own computer by default. To try the app on a phone, start the API on your network with the dev shortcuts off. Sign-in codes are then printed in the API's terminal:
+
+```bash
+HOST=0.0.0.0 DEV_LOGIN=0 pnpm dev:api
+```
+
+Then point the app at your computer's address:
 
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.1.20:4000 pnpm dev:mobile
+```
+
+Checks (the same ones CI runs):
+
+```bash
+pnpm lint && pnpm -r typecheck && pnpm test
 ```
 
 Start the website on http://localhost:3000:
@@ -93,7 +105,7 @@ Environment variables for each app are listed in its `.env.example`.
 
 ## Not done yet
 
-The full plan for everything below is in [docs/ROADMAP.md](docs/ROADMAP.md). Read [docs/SECURITY.md](docs/SECURITY.md) before deploying anywhere: the MVP's development defaults are not safe on a server (finding F1).
+The full plan for everything below is in [docs/ROADMAP.md](docs/ROADMAP.md). Security fixes for gate G1 are in; see [docs/G1.md](docs/G1.md) and [docs/SECURITY.md](docs/SECURITY.md) before deploying anywhere.
 
 
 - ACRA verification is manual: set `orgs.verification` to `verified` after checking

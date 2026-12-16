@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { buildApp } from './app';
 import { loadConfig } from './config';
-import { connect, type DbHandle } from './db';
+import type { DbHandle } from './db';
+import { testDb } from './test/db';
 import { seedIfEmpty } from './db/seed';
 import type { Notice, Services } from './services';
 
@@ -20,7 +21,7 @@ const services: Services = {
 };
 
 beforeAll(async () => {
-  handle = await connect();
+  handle = await testDb();
   await seedIfEmpty(handle.db);
   app = await buildApp({ db: handle.db, config: loadConfig({ APP_ENV: 'test' }), services });
 });

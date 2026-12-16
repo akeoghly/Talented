@@ -70,6 +70,8 @@ Free-tier limits change, so I'll check each one at setup (B1) and note it in the
 
 Goal: nothing insecure can be deployed by accident. **No real personal data exists anywhere until G1 passes.**
 
+**Status (16 Dec):** A1–A8 are done. The results, what moved to Phase B, and your A9 checklist are in [G1.md](G1.md).
+
 | ID | Task | Who | Done when |
 |---|---|---|---|
 | A1 | **Secure configuration** (F1, F2). The rules are in the sketch below. | Claude | Config tests cover every combination |

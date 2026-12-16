@@ -11,11 +11,18 @@
     "dev:web": "pnpm --filter @talented/web dev",
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "lint": "eslint ."
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
     ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.76.0"
   }
 }

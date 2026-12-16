@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
 import { loadConfig } from '../config';
-import { connect, type DbHandle } from '../db';
+import type { DbHandle } from '../db';
+import { testDb } from './db';
 import { seedIfEmpty } from '../db/seed';
 import type { Services } from '../services';
 
@@ -30,7 +31,7 @@ export interface Harness {
 }
 
 export async function harness(): Promise<Harness> {
-  const handle = await connect();
+  const handle = await testDb();
   await seedIfEmpty(handle.db);
   const codes = new Map<string, string>();
   const services: Services = {
