@@ -11,6 +11,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, parse } from '../
 import { iso, newId, nowIso } from '../ids';
 import { ensureCastingThread, orgUserIds, postSystem } from '../threads';
 import { castingView, roleView } from './castings';
+import { assertCanReachOthers } from '../policy';
 
 export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, services } = ctx;
@@ -89,7 +90,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
     let actor: 'talent' | 'agency' | 'company';
     if (a.talentId === user.id) actor = 'talent';
     else if (user.orgId && user.orgId === c.postedByOrgId) {
-      const [org] = await db.select().from(orgs).where(eq(orgs.id, user.orgId));
+      const org = await assertCanReachOthers(ctx, user);
       actor = actingRole(org!) as 'agency' | 'company';
     } else throw forbidden();
     if (!canTransition(a.status, input.status, actor)) {

@@ -8,7 +8,7 @@ import { applications, availability, castingRoles, castings, messages, orgs, pac
 import { forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, newToken, today } from '../ids';
 import { ensureRepresentationThread } from '../threads';
-import { enforce, HOUR } from '../ratelimit';
+import { DAY, enforce, HOUR } from '../ratelimit';
 
 const ACTIVE = ['sent', 'viewed', 'shortlisted', 'callback'] as const;
 
@@ -106,7 +106,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   app.patch('/agency/roster/:talentId', async (req) => {
-    const { org } = await requireOrg(ctx, req, 'agency');
+    const { org } = await requireOrg(ctx, req, 'agency', { verified: true });
     const { talentId } = req.params as { talentId: string };
     const input = parse(z.object({ notes: z.string().max(2000).optional(), directRule: z.enum(['cc_me', 'through_me', 'freelance_outside_divisions']).optional() }), req.body);
     const res = await db.update(representations).set(input).where(and(eq(representations.agencyId, org.id), eq(representations.talentId, talentId))).returning();
@@ -116,7 +116,8 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Ask everyone whose calendar is empty for the next two weeks to update it. */
   app.post('/agency/nudge', async (req) => {
-    const { user, org } = await requireOrg(ctx, req, 'agency');
+    const { user, org } = await requireOrg(ctx, req, 'agency', { verified: true });
+    await enforce(db, `nudge:${org.id}`, 3, DAY, 'You can nudge your roster up to three times a day.');
     const ids = await rosterIds(org.id);
     const start = today();
     const withDays = ids.length ? await db.selectDistinct({ id: availability.talentId }).from(availability)
@@ -161,6 +162,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.post('/packages', async (req) => {
     const { org } = await requireOrg(ctx, req, 'agency', { verified: true });
+    await enforce(db, `packages:${org.id}`, 30, DAY, 'That’s a lot of packages for one day. Try again tomorrow.');
     const input = parse(packageInputSchema, req.body);
     const roster = new Set(await rosterIds(org.id));
     if (input.talentIds.some((t) => !roster.has(t))) throw forbidden('Packages can only include your roster.', 'not_on_roster');
@@ -179,6 +181,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Public package page data: no account needed, never contact details. */
   app.get('/public/packages/:token', async (req) => {
+    await enforce(db, `pkg-view:${req.ip}`, 120, HOUR);
     const { token } = req.params as { token: string };
     const [p] = await db.select({ p: packages, o: orgs }).from(packages).innerJoin(orgs, eq(orgs.id, packages.agencyId)).where(eq(packages.token, token));
     if (!p) throw notFound('That package');

@@ -40,13 +40,14 @@ export function corsOrigin(allowed: string[]) {
   return (origin: string | undefined, cb: (err: Error | null, allow: boolean) => void) => cb(null, !origin || set.has(origin));
 }
 
-export async function buildApp(opts: { db: Db; config: Config; services?: Services; logger?: boolean }) {
+export async function buildApp(opts: { db: Db; config: Config; services?: Services; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
   const hops = opts.config.trustProxy;
   const app = Fastify({
     logger: opts.logger ? loggerOptions : false,
     // Behind Cloud Run's front end the client IP comes from X-Forwarded-For; trust exactly the configured number of hops, never more.
     trustProxy: hops > 0 ? (_addr: string, hop: number) => hop < hops : false,
   });
+  if (opts.onRoute) app.addHook('onRoute', opts.onRoute);
   await app.register(cors, { origin: corsOrigin(opts.config.corsOrigins), methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 });
   perIpLimit(app);
   const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log) };

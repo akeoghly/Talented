@@ -6,6 +6,8 @@ import type { Ctx } from '../context';
 import { currentUser } from '../context';
 import { castings, messages, notifications, orgs, threadReads, threads, users } from '../db/schema';
 import { forbidden, HttpError, notFound, parse } from '../http';
+import { assertCanReachOthers } from '../policy';
+import { enforce, HOUR } from '../ratelimit';
 import { iso, newId, nowIso } from '../ids';
 
 export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -18,10 +20,16 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     return t;
   }
 
-  /** Held messages are shown only to their sender and as a placeholder to others. */
+  /**
+   * What a viewer may see of a message. Held messages are shown only to their
+   * sender, and as a placeholder to others. A callback's exact address is shown
+   * only to whoever sent the invite, and to everyone once the talent confirms.
+   */
   function visible(m: typeof messages.$inferSelect, viewerId: string) {
-    if (!m.held || m.senderId === viewerId) return { ...m, createdAt: iso(m.createdAt) };
-    return { ...m, body: '', heldReasons: m.heldReasons, invite: null, createdAt: iso(m.createdAt) };
+    const mine = m.senderId === viewerId;
+    if (m.held && !mine) return { ...m, body: '', heldReasons: m.heldReasons, invite: null, createdAt: iso(m.createdAt) };
+    const invite = m.invite && !mine && m.invite.state !== 'confirmed' ? { ...m.invite, address: '' } : m.invite;
+    return { ...m, invite, createdAt: iso(m.createdAt) };
   }
 
   app.get('/threads', async (req) => {
@@ -73,6 +81,8 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const user = await currentUser(ctx, req);
     const { id } = req.params as { id: string };
     const t = await myThread(user.id, id);
+    await assertCanReachOthers(ctx, user);
+    await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const { body } = parse(messageInputSchema, req.body);
     const screen = screenMessage(body);
     const msgId = newId('m');
@@ -88,7 +98,11 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const user = await currentUser(ctx, req);
     const { id } = req.params as { id: string };
     const t = await myThread(user.id, id);
-    if (!user.orgId) throw forbidden('Only casting teams send callback invites.');
+    // Only the team that posted the casting invites people to its callback.
+    const [c] = t.castingId ? await db.select().from(castings).where(eq(castings.id, t.castingId)) : [];
+    if (!user.orgId || t.kind !== 'casting' || !c || c.postedByOrgId !== user.orgId) throw forbidden('Only the casting team sends callback invites.');
+    await assertCanReachOthers(ctx, user);
+    await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const input = parse(z.object({
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),
       durationMinutes: z.number().int().min(5).max(480), area: z.string().min(2).max(60), address: z.string().min(5).max(200),
@@ -106,7 +120,8 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const [m] = await db.select().from(messages).where(eq(messages.id, id));
     if (!m || m.kind !== 'callback_invite' || !m.invite) throw notFound('That invite');
     const t = await myThread(user.id, m.threadId);
-    if (m.senderId === user.id) throw forbidden('The talent responds to an invite.');
+    // Only the talent answers, not their agency on their behalf.
+    if (m.senderId === user.id || user.orgId) throw forbidden('The talent responds to an invite.');
     if (m.invite.state !== 'pending') throw new HttpError(409, 'already_answered', 'This invite has already been answered.');
     await db.update(messages).set({ invite: { ...m.invite, state: response } }).where(eq(messages.id, id));
     await db.insert(messages).values({ id: newId('m'), threadId: m.threadId, senderId: user.id, kind: 'status', body: response === 'confirmed' ? 'Callback confirmed' : 'Asked for another time' });

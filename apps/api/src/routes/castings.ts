@@ -10,6 +10,7 @@ import { currentUser, requireOrg } from '../context';
 import { applications, availability, castingRoles, castings, orgs, representations, talentProfiles } from '../db/schema';
 import { badRequest, forbidden, notFound, parse } from '../http';
 import { iso, newId, nowIso, today } from '../ids';
+import { DAY, enforce } from '../ratelimit';
 
 type CastingRow = typeof castings.$inferSelect;
 type RoleRow = typeof castingRoles.$inferSelect;
@@ -113,6 +114,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   /** Post a casting. Companies post their own; agencies post for clients who came to them directly. */
   app.post('/castings', async (req) => {
     const { org } = await requireOrg(ctx, req, undefined, { verified: true });
+    await enforce(db, `castings:${org.id}`, 10, DAY, 'That’s a lot of castings for one day. Try again tomorrow.');
     const input = parse(castingInputSchema, req.body);
     if (org.kind === 'company') {
       if (input.agencyCommissionPct) throw badRequest('Only agencies add a commission.');
