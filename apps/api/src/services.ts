@@ -15,10 +15,26 @@ export interface Notice {
 export interface Services {
   notify(userIds: string[], notice: Notice): Promise<void>;
   sendCode(email: string, code: string): Promise<void>;
+  /** Too many wrong codes: tell the inbox owner that sign-in is paused. */
+  sendLockout(email: string): Promise<void>;
 }
 
 /** Stores an in-app notification and sends a push through Expo's push service when enabled. */
 export function createServices(db: Db, config: Config, log: FastifyBaseLogger): Services {
+  async function sendEmail(to: string, subject: string, text: string, devOnly?: { code: string }) {
+    if (config.email.provider === 'log') {
+      // Local and test only: loadConfig refuses to start staging or production without an email key.
+      log.info({ to, subject, ...(devOnly ?? {}) }, 'email (not sent: no email provider configured locally)');
+      return;
+    }
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${config.email.apiKey}` },
+      body: JSON.stringify({ from: config.email.from, to: [to], subject, text }),
+    });
+    if (!res.ok) throw new Error(`email send failed: ${res.status}`);
+  }
+
   return {
     async notify(userIds, notice) {
       const ids = [...new Set(userIds)];
@@ -35,21 +51,18 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
       if (!res.ok) log.warn({ status: res.status }, 'push send failed');
     },
     async sendCode(email, code) {
-      if (!config.postmarkToken) {
-        log.info({ email, code }, 'sign-in code (email sending is not configured)');
-        return;
-      }
-      const res = await fetch('https://api.postmarkapp.com/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'X-Postmark-Server-Token': config.postmarkToken },
-        body: JSON.stringify({
-          From: config.mailFrom,
-          To: email,
-          Subject: `${code} is your Talented code`,
-          TextBody: `Your sign-in code is ${code}. It expires in 10 minutes. If you didn’t ask for it, you can ignore this email.`,
-        }),
-      });
-      if (!res.ok) throw new Error(`email send failed: ${res.status}`);
+      await sendEmail(email, `${code} is your talented code`, [
+        `Your sign-in code is ${code}. It expires in 10 minutes.`,
+        '',
+        'talented will never ask you for this code by phone, message or email. If you didn’t ask for it, ignore this email: nobody can sign in without the code.',
+      ].join('\n'), { code });
+    },
+    async sendLockout(email) {
+      await sendEmail(email, 'Sign-in paused on your talented account', [
+        'Someone entered too many wrong sign-in codes for this email, so we’ve paused sign-in for an hour.',
+        '',
+        'If that was you, wait an hour and ask for a new code. If it wasn’t, your account is still safe: nobody can sign in without a code sent to this inbox.',
+      ].join('\n'));
     },
   };
 }

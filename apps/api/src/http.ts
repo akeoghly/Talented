@@ -26,19 +26,25 @@ declare module 'fastify' {
 }
 
 export async function signToken(config: Config, userId: string): Promise<string> {
+  const { kid, key } = config.jwtKeys.current;
   return new SignJWT({})
-    .setProtectedHeader({ alg: 'HS256' })
+    .setProtectedHeader({ alg: 'HS256', kid })
     .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime('30d')
-    .sign(config.jwtSecret);
+    .sign(key);
 }
 
 export async function readToken(config: Config, req: FastifyRequest): Promise<AuthUser | undefined> {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) return undefined;
   try {
-    const { payload } = await jwtVerify(header.slice(7), config.jwtSecret, { algorithms: ['HS256'] });
+    const keys = [config.jwtKeys.current, ...config.jwtKeys.previous];
+    const { payload } = await jwtVerify(header.slice(7), async (h) => {
+      const match = keys.find((k) => k.kid === h.kid);
+      if (!match) throw new Error('unknown key');
+      return match.key;
+    }, { algorithms: ['HS256'] });
     return payload.sub ? { id: payload.sub } : undefined;
   } catch {
     return undefined;

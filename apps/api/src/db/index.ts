@@ -23,9 +23,10 @@ export interface DbHandle {
  * Otherwise PGlite, Postgres compiled to WebAssembly, so local development and
  * tests need no database server. `dataDir` keeps PGlite data between runs.
  */
-export async function connect(opts: { url?: string; dataDir?: string } = {}): Promise<DbHandle> {
+export async function connect(opts: { url?: string; dataDir?: string; tls?: boolean } = {}): Promise<DbHandle> {
   if (opts.url) {
-    const client = postgres(opts.url, { max: 10 });
+    // Staging and production always verify the server certificate (SECURITY.md F2).
+    const client = postgres(opts.url, { max: 10, ssl: opts.tls ? 'verify-full' : false, onnotice: () => undefined });
     const db = drizzlePg(client, { schema });
     await migratePg(db, { migrationsFolder });
     return { db: db as unknown as Db, close: () => client.end() };

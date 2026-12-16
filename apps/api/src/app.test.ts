@@ -10,16 +10,18 @@ let app: FastifyInstance;
 let handle: DbHandle;
 const sent: Array<{ userIds: string[]; notice: Notice }> = [];
 const codes = new Map<string, string>();
+const lockouts: string[] = [];
 
 const services: Services = {
   async notify(userIds, notice) { sent.push({ userIds, notice }); },
   async sendCode(email, code) { codes.set(email, code); },
+  async sendLockout(email) { lockouts.push(email); },
 };
 
 beforeAll(async () => {
   handle = await connect();
   await seedIfEmpty(handle.db);
-  app = await buildApp({ db: handle.db, config: loadConfig({ NODE_ENV: 'test' }), services });
+  app = await buildApp({ db: handle.db, config: loadConfig({ APP_ENV: 'test' }), services });
 });
 afterAll(async () => { await app.close(); await handle.close(); });
 

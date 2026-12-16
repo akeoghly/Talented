@@ -4,7 +4,7 @@ import { connect } from './db';
 import { seedIfEmpty } from './db/seed';
 
 const config = loadConfig();
-const { db } = await connect({ url: config.databaseUrl, dataDir: config.dataDir });
+const { db } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls });
 if (config.seedDemo && (await seedIfEmpty(db))) console.log('Loaded the demo data.');
 const app = await buildApp({ db, config, logger: true });
-await app.listen({ port: config.port, host: '0.0.0.0' });
+await app.listen({ port: config.port, host: config.host });

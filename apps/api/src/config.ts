@@ -1,33 +1,177 @@
+/**
+ * Configuration is secure by default (SECURITY.md finding F1, F2).
+ *
+ * - APP_ENV must be set: local | test | staging | production.
+ * - Development shortcuts (demo sign-in, sign-in codes returned in the response,
+ *   built-in secrets, PGlite) exist only for local and test.
+ * - Demo sign-in additionally needs the server bound to localhost, so it can't be
+ *   reached from another machine.
+ * - Staging and production refuse to start without real secrets, a Postgres URL,
+ *   an email key and an explicit list of allowed web origins. The database
+ *   connection always uses verified TLS there.
+ */
+
+export type AppEnv = 'local' | 'test' | 'staging' | 'production';
+const APP_ENVS: AppEnv[] = ['local', 'test', 'staging', 'production'];
+
+export interface SigningKey {
+  kid: string;
+  key: Uint8Array;
+}
+
 export interface Config {
+  appEnv: AppEnv;
   port: number;
+  host: string;
   databaseUrl?: string;
+  /** Only for local: keeps PGlite data between runs. */
   dataDir?: string;
-  jwtSecret: Uint8Array;
-  /** Dev only: return sign-in codes in the response and allow one-tap demo sign-in. */
+  /** Verified TLS to Postgres (always on in staging and production). */
+  databaseTls: boolean;
+  /** Current key signs; previous keys still verify during a rotation. */
+  jwtKeys: { current: SigningKey; previous: SigningKey[] };
+  /** Secret mixed into sign-in code hashes. Separate from the JWT keys. */
+  codePepper: Uint8Array;
+  /** Local and test only: one-tap demo sign-in and codes returned in the response. */
   devLogin: boolean;
   seedDemo: boolean;
   publicWebUrl: string;
+  /** Browser origins allowed to call the API. Native apps send no Origin. */
+  corsOrigins: string[];
+  /** Number of proxy hops to trust for the client IP (Cloudflare, Cloud Run). */
+  trustProxy: number;
   pushEnabled: boolean;
-  postmarkToken?: string;
-  mailFrom: string;
+  email: { provider: 'log' } | { provider: 'resend'; apiKey: string; from: string };
 }
 
-export function loadConfig(env = process.env): Config {
-  const production = env.NODE_ENV === 'production';
-  const secret = env.JWT_SECRET ?? (production ? undefined : 'dev-only-secret-change-me-dev-only-secret');
-  if (!secret || secret.length < 32) throw new Error('JWT_SECRET must be set to at least 32 characters');
-  const devLogin = env.DEV_LOGIN ? env.DEV_LOGIN === '1' : !production;
-  if (production && devLogin) throw new Error('DEV_LOGIN cannot be enabled in production');
+export class ConfigError extends Error {
+  constructor(problems: string[]) {
+    super(`The API refused to start because its configuration isn't safe:\n- ${problems.join('\n- ')}`);
+  }
+}
+
+// Fixed, public values: only ever accepted for local and test.
+const DEV_JWT_SECRET = 'local-only-jwt-secret-never-use-on-a-server-000';
+const DEV_PEPPER = 'local-only-code-pepper-never-use-on-a-server-00';
+const DEV_ORIGINS = ['http://localhost:8081', 'http://localhost:19006', 'http://localhost:3000'];
+
+const isLoopbackHost = (host: string) => host === 'localhost' || host === '127.0.0.1' || host === '::1';
+
+function flag(value: string | undefined): boolean | undefined {
+  if (value === undefined || value === '') return undefined;
+  if (['1', 'true', 'yes', 'on'].includes(value.toLowerCase())) return true;
+  if (['0', 'false', 'no', 'off'].includes(value.toLowerCase())) return false;
+  return true; // Anything unexpected counts as "set", so it can't slip past a check.
+}
+
+function databaseHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^\[|\]$/g, '');
+  } catch {
+    return null;
+  }
+}
+
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  const problems: string[] = [];
+  const appEnv = env.APP_ENV as AppEnv | undefined;
+  if (!appEnv || !APP_ENVS.includes(appEnv)) {
+    throw new ConfigError([`APP_ENV must be one of ${APP_ENVS.join(', ')} (got ${appEnv ? `"${appEnv}"` : 'nothing'}).`]);
+  }
+  const server = appEnv === 'staging' || appEnv === 'production';
+
+  const host = env.HOST ?? (server ? '0.0.0.0' : '127.0.0.1');
+  const port = Number(env.PORT ?? 4000);
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) problems.push('PORT must be a valid port number.');
+
+  // ---- dev shortcuts ----
+  const devLoginWanted = flag(env.DEV_LOGIN);
+  let devLogin = false;
+  if (server) {
+    if (devLoginWanted) problems.push('DEV_LOGIN can’t be turned on in staging or production.');
+  } else if (appEnv === 'test') {
+    devLogin = devLoginWanted ?? true;
+  } else {
+    devLogin = devLoginWanted ?? true;
+    if (devLogin && !isLoopbackHost(host)) {
+      problems.push(`Demo sign-in is only allowed when the API listens on localhost (HOST is "${host}"). To test on a phone, set DEV_LOGIN=0; sign-in codes are then printed in this terminal.`);
+    }
+  }
+
+  // ---- database ----
+  const databaseUrl = env.DATABASE_URL || undefined;
+  if (server) {
+    if (!databaseUrl) problems.push('DATABASE_URL is required in staging and production.');
+    if (env.PGLITE_DIR) problems.push('PGLITE_DIR is for local development only.');
+  } else if (databaseUrl) {
+    const dbHost = databaseHost(databaseUrl);
+    if (!dbHost) problems.push('DATABASE_URL isn’t a valid URL.');
+    else if (!isLoopbackHost(dbHost)) {
+      problems.push('Local and test runs may only use a Postgres on this machine, so development shortcuts can never touch a real database.');
+    }
+  }
+
+  // ---- signing keys ----
+  const secret = env.JWT_SECRET;
+  const pepper = env.CODE_PEPPER;
+  if (server) {
+    if (!secret || secret.length < 32) problems.push('JWT_SECRET must be set to at least 32 random characters.');
+    else if (secret === DEV_JWT_SECRET) problems.push('JWT_SECRET is the public development value.');
+    if (!pepper || pepper.length < 32) problems.push('CODE_PEPPER must be set to at least 32 random characters.');
+    else if (pepper === DEV_PEPPER) problems.push('CODE_PEPPER is the public development value.');
+    if (secret && pepper && secret === pepper) problems.push('CODE_PEPPER must be different from JWT_SECRET.');
+  } else if (secret !== undefined && secret.length < 32) {
+    problems.push('JWT_SECRET must be at least 32 characters.');
+  }
+  const previous: SigningKey[] = [];
+  if (env.JWT_PREVIOUS_SECRET) {
+    if (env.JWT_PREVIOUS_SECRET.length < 32) problems.push('JWT_PREVIOUS_SECRET must be at least 32 characters.');
+    previous.push({ kid: env.JWT_PREVIOUS_KID || 'previous', key: new TextEncoder().encode(env.JWT_PREVIOUS_SECRET) });
+  }
+  const kid = env.JWT_KID || 'k1';
+  if (previous.some((p) => p.kid === kid)) problems.push('JWT_PREVIOUS_KID must differ from JWT_KID.');
+
+  // ---- web origins ----
+  const corsOrigins = (env.CORS_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (server) {
+    if (!corsOrigins.length) problems.push('CORS_ORIGINS must list the web origins allowed to call the API.');
+    for (const o of corsOrigins) {
+      if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o)) problems.push(`CORS origin "${o}" must be an https origin with no path.`);
+    }
+  }
+
+  // ---- email ----
+  let email: Config['email'] = { provider: 'log' };
+  if (env.RESEND_API_KEY) {
+    email = { provider: 'resend', apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM ?? 'talented <hello@talented.sg>' };
+  } else if (server) {
+    problems.push('RESEND_API_KEY is required in staging and production, so sign-in codes are emailed and never logged.');
+  }
+
+  // ---- demo data ----
+  const seedDemo = flag(env.SEED_DEMO) ?? !server;
+  if (appEnv === 'production' && seedDemo) problems.push('SEED_DEMO can’t be turned on in production.');
+
+  const trustProxy = Number(env.TRUST_PROXY ?? 0);
+  if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) problems.push('TRUST_PROXY must be a number of proxy hops from 0 to 5.');
+
+  if (problems.length) throw new ConfigError(problems);
+
   return {
-    port: Number(env.PORT ?? 4000),
-    databaseUrl: env.DATABASE_URL,
-    dataDir: env.PGLITE_DIR ?? (production ? undefined : '.data/pglite'),
-    jwtSecret: new TextEncoder().encode(secret),
+    appEnv,
+    port,
+    host,
+    databaseUrl,
+    dataDir: !server && !databaseUrl ? env.PGLITE_DIR ?? (appEnv === 'local' ? '.data/pglite' : undefined) : undefined,
+    databaseTls: server,
+    jwtKeys: { current: { kid, key: new TextEncoder().encode(secret ?? DEV_JWT_SECRET) }, previous },
+    codePepper: new TextEncoder().encode(pepper ?? DEV_PEPPER),
     devLogin,
-    seedDemo: env.SEED_DEMO ? env.SEED_DEMO === '1' : !production,
-    publicWebUrl: env.PUBLIC_WEB_URL ?? 'http://localhost:3000',
-    pushEnabled: env.PUSH_ENABLED === '1',
-    postmarkToken: env.POSTMARK_TOKEN,
-    mailFrom: env.MAIL_FROM ?? 'Talented <hello@example.com>',
+    seedDemo,
+    publicWebUrl: env.PUBLIC_WEB_URL ?? (server ? 'https://talented.sg' : 'http://localhost:3000'),
+    corsOrigins: server ? corsOrigins : corsOrigins.length ? corsOrigins : DEV_ORIGINS,
+    trustProxy,
+    pushEnabled: flag(env.PUSH_ENABLED) ?? false,
+    email,
   };
 }

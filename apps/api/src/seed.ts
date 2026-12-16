@@ -3,6 +3,6 @@ import { connect } from './db';
 import { seedIfEmpty } from './db/seed';
 
 const config = loadConfig();
-const handle = await connect({ url: config.databaseUrl, dataDir: config.dataDir });
+const handle = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls });
 console.log((await seedIfEmpty(handle.db)) ? 'Loaded the demo data.' : 'The database already has data; nothing loaded.');
 await handle.close();
