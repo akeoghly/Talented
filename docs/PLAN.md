@@ -315,7 +315,7 @@ Subscriptions and per-casting purchases are sold on the **website** via Stripe i
 
 ## 10. App store checklist
 - Apple Developer Program (US$99/yr) and Google Play Console (US$25 once), registered as your **Singapore company** (Pte Ltd with ACRA; a D‑U‑N‑S number is needed and free via Apple).
-- Sign in with Apple; in-app account deletion.
+- In-app account deletion. Sign in with Apple is only needed if we add third-party sign-in such as Google; email codes alone don't require it.
 - UGC: report, block, moderation, terms, contact details.
 - App Store privacy labels and Google Play Data Safety form, consistent with your PDPA notice.
 - Age rating (likely 17+/Mature given 18+ users, UGC and messaging); 18+ age gate.
@@ -398,6 +398,9 @@ Rules: white text only on primary/600 or darker; one primary action per screen; 
 3. Which design partners to interview first, and when.
 
 ## 16. Next steps
+
+The MVP is built. What happens next, phase by phase, is in [ROADMAP.md](ROADMAP.md), and the security plan is in [SECURITY.md](SECURITY.md). The list below is the original pre-build list, kept for reference.
+
 1. Review the UI designs; test them with design partners as a clickable prototype.
 2. Book a Singapore lawyer for the §5.3 review; incorporate (if not already) and apply for D‑U‑N‑S, Apple and Google developer accounts.
 3. Run discovery interviews; build the Figma prototype.

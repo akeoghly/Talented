@@ -9,6 +9,8 @@ A mobile-first marketplace in Singapore connecting advertising talent with talen
 
 Docs:
 - [docs/PLAN.md](docs/PLAN.md): full product and technical plan
+- [docs/ROADMAP.md](docs/ROADMAP.md): phased plan from the MVP to launch and project completion
+- [docs/SECURITY.md](docs/SECURITY.md): security and privacy plan, current findings and security gates
 - [docs/design/](docs/design/): UI designs for talent, agency and company screens
 - [docs/presentation/](docs/presentation/): concept presentation deck
 
@@ -90,6 +92,9 @@ Environment variables for each app are listed in its `.env.example`.
 - Notifications are stored for every event and sent with Expo push when `PUSH_ENABLED=1`
 
 ## Not done yet
+
+The full plan for everything below is in [docs/ROADMAP.md](docs/ROADMAP.md). Read [docs/SECURITY.md](docs/SECURITY.md) before deploying anywhere: the MVP's development defaults are not safe on a server (finding F1).
+
 
 - ACRA verification is manual: set `orgs.verification` to `verified` after checking
 - Photo, reel and self-tape upload (needs object storage such as S3 or R2)
