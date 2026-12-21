@@ -9,6 +9,13 @@ export function shortDate(d: string): string {
   return `${DAY[x.getUTCDay()]} ${x.getUTCDate()} ${MON[x.getUTCMonth()]}`;
 }
 
+/** "Mon 13 January 2027" */
+export function longDate(d: string): string {
+  const x = parse(d);
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return `${DAY[x.getUTCDay()]} ${x.getUTCDate()} ${months[x.getUTCMonth()]} ${x.getUTCFullYear()}`;
+}
+
 /** "13" */
 export const dayOfMonth = (d: string) => String(parse(d).getUTCDate());
 /** "M" */

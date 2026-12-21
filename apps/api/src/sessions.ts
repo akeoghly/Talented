@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Ctx } from './context';
-import { refreshTokens, sessions } from './db/schema';
+import { pushTokens, refreshTokens, sessions } from './db/schema';
 import { HttpError, signToken } from './http';
 import { newId } from './ids';
 
@@ -75,11 +75,14 @@ export async function refreshSession(ctx: Ctx, presented: string): Promise<Token
 }
 
 export async function revokeSession(ctx: Ctx, sessionId: string, reason: string) {
+  // A signed-out device stops getting notifications at once.
+  await ctx.db.delete(pushTokens).where(eq(pushTokens.sessionId, sessionId));
   await ctx.db.update(sessions).set({ revokedAt: new Date().toISOString(), revokedReason: reason })
     .where(and(eq(sessions.id, sessionId), isNull(sessions.revokedAt)));
 }
 
 export async function revokeAllSessions(ctx: Ctx, userId: string, reason: string) {
+  await ctx.db.delete(pushTokens).where(eq(pushTokens.userId, userId));
   await ctx.db.update(sessions).set({ revokedAt: new Date().toISOString(), revokedReason: reason })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }

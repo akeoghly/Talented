@@ -5,6 +5,7 @@ import type { Ctx } from './context';
 import type { Db } from './db';
 import { sendError } from './http';
 import { perIpLimit } from './ratelimit';
+import { accountRoutes } from './routes/account';
 import { agencyRoutes } from './routes/agency';
 import { applicationRoutes } from './routes/applications';
 import { authRoutes } from './routes/auth';
@@ -54,6 +55,7 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   app.setErrorHandler((err, _req, reply) => sendError(err, reply));
   app.get('/health', async () => ({ ok: true }));
   authRoutes(app, ctx);
+  accountRoutes(app, ctx);
   castingRoutes(app, ctx);
   applicationRoutes(app, ctx);
   agencyRoutes(app, ctx);

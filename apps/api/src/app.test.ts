@@ -413,3 +413,81 @@ describe('Scout opt-in (F4)', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('data rights (F14, F16, F18)', () => {
+  async function signInFresh(email: string) {
+    await post('/auth/code', { email }, freshIp());
+    return (await post('/auth/verify', { email, code: codes.get(email) }, freshIp())).json() as { accessToken: string; refreshToken: string };
+  }
+
+  it('keeps only the birth year after the 18+ check', async () => {
+    const t = await signInAs('dob@example.com');
+    await call(t, 'POST', '/me/talent', { name: 'Dob Person', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1994-03-07' });
+    const res = await handle.db.execute(sql`select * from users where email = 'dob@example.com'`);
+    const row = (Array.isArray(res) ? res : (res as { rows: Record<string, unknown>[] }).rows)[0]!;
+    expect(row.birth_year).toBe(1994);
+    expect(row.adult_confirmed_at).toBeTruthy();
+    expect(Object.keys(row)).not.toContain('date_of_birth');
+  });
+
+  it('exports a person’s own data and not other people’s messages', async () => {
+    const t = await token('talent');
+    const res = await call(t, 'GET', '/me/export');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-disposition']).toContain('attachment');
+    const data = res.json();
+    expect(data.account.email).toBe('daniel@example.com');
+    expect(data.applications.length).toBeGreaterThan(0);
+    expect(data.messagesYouSent.every((m: { threadId: string }) => m.threadId)).toBe(true);
+    expect(JSON.stringify(data)).not.toContain('portfolio shoot fee'); // Star Search's message to Daniel
+  });
+
+  it('deletes an account after a 14-day grace period, which can be cancelled', async () => {
+    const email = 'leaving@example.com';
+    const a = await signInFresh(email);
+    await call(a.accessToken, 'POST', '/me/talent', { name: 'Leaving Soon', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1990-01-01' });
+    const b = await signInFresh(email);
+    expect((await call(a.accessToken, 'POST', '/me/delete', { confirm: 'yes' })).statusCode).toBe(400);
+    const req = await call(a.accessToken, 'POST', '/me/delete', { confirm: 'DELETE' });
+    expect(req.statusCode).toBe(200);
+    // Other devices are signed out; this one can still cancel.
+    expect((await call(b.accessToken, 'GET', '/me')).statusCode).toBe(401);
+    expect((await call(a.accessToken, 'GET', '/me')).json().user.deletionRequestedAt).toBeTruthy();
+    expect((await call(a.accessToken, 'POST', '/me/delete/cancel')).statusCode).toBe(200);
+    expect((await call(a.accessToken, 'GET', '/me')).json().user.deletionRequestedAt).toBeNull();
+
+    await call(a.accessToken, 'POST', '/me/delete', { confirm: 'DELETE' });
+    const { purgeDueAccounts } = await import('./routes/account');
+    expect(await purgeDueAccounts(handle.db, new Date(Date.now() + 13 * 86400_000))).toBe(0);
+    expect(await purgeDueAccounts(handle.db, new Date(Date.now() + 15 * 86400_000))).toBe(1);
+    expect((await call(a.accessToken, 'GET', '/me')).statusCode).toBe(401);
+    const res = await handle.db.execute(sql`select email, name, status, birth_year from users where email like 'deleted-%'`);
+    const row = (Array.isArray(res) ? res : (res as { rows: Record<string, unknown>[] }).rows)[0]!;
+    expect(row).toMatchObject({ name: 'Deleted account', status: 'deleted', birth_year: null });
+    const profile = await handle.db.execute(sql`select count(*)::int as n from talent_profiles tp join users u on u.id = tp.user_id where u.status = 'deleted'`);
+    expect((Array.isArray(profile) ? profile : (profile as { rows: Array<{ n: number }> }).rows)[0]!.n).toBe(0);
+    // Signing in again with the same email starts a brand-new account.
+    const again = await signInFresh(email);
+    expect((await call(again.accessToken, 'GET', '/me')).json().user.roles).toEqual([]);
+  });
+
+  it('stops notifications to a device when it signs out', async () => {
+    const s = await signInFresh('pushy@example.com');
+    expect((await call(s.accessToken, 'POST', '/me/push-token', { token: 'ExponentPushToken[pushy-device-1]', platform: 'ios' })).statusCode).toBe(200);
+    const count = async () => {
+      const r = await handle.db.execute(sql`select count(*)::int as n from push_tokens where token = 'ExponentPushToken[pushy-device-1]'`);
+      return (Array.isArray(r) ? r : (r as { rows: Array<{ n: number }> }).rows)[0]!.n;
+    };
+    expect(await count()).toBe(1);
+    await call(s.accessToken, 'POST', '/auth/sign-out');
+    expect(await count()).toBe(0);
+  });
+
+  it('keeps the audit log append-only', async () => {
+    await expect(handle.db.execute(sql`update audit_log set action = 'x'`)).rejects.toThrow();
+    await expect(handle.db.execute(sql`delete from audit_log`)).rejects.toThrow();
+    const res = await handle.db.execute(sql`select action from audit_log where action like 'account.%'`);
+    const actions = (Array.isArray(res) ? res : (res as { rows: Array<{ action: string }> }).rows).map((r) => r.action);
+    expect(actions).toEqual(expect.arrayContaining(['account.export', 'account.delete_requested', 'account.delete_cancelled', 'account.purged']));
+  });
+});

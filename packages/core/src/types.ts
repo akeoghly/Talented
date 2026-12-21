@@ -8,8 +8,8 @@ export interface User {
   name: string;
   /** Roles this account has turned on. One account can hold several. */
   roles: Role[];
-  /** YYYY-MM-DD. Talent must be 18 or over at sign-up. */
-  dateOfBirth?: string;
+  /** Talent confirm they're 18+ at sign-up with a full date of birth, but only the year is kept (F16). */
+  birthYear?: number;
   /** Organisation the user acts for when in the agency or company role. */
   orgId?: string;
 }

@@ -1,7 +1,8 @@
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, UserCog } from 'lucide-react-native';
+import { DeletionBanner } from '@/ui/account';
 import { api } from '@/lib/api';
 import type { AgencyToday } from '@/lib/types';
 import { closesLabel } from '@/lib/format';
@@ -18,10 +19,17 @@ export default function Today() {
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.primary} />}>
         <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 14 }}>
-          <View style={{ gap: 2 }}>
-            <Small>{d?.agency.name ?? ' '}</Small>
-            <H1>Today</H1>
-          </View>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ gap: 2 }}>
+              <Small>{d?.agency.name ?? ' '}</Small>
+              <H1>Today</H1>
+            </View>
+            <Pressable onPress={() => router.push('/account')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Account"
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+              <UserCog size={22} color={colors.ink} strokeWidth={1.75} />
+            </Pressable>
+          </Row>
+          <DeletionBanner />
           <PendingBanner />
         </View>
         {q.isLoading ? <Loading /> : !d ? <ErrorView error={q.error} retry={q.refetch} /> : (

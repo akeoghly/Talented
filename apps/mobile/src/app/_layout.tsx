@@ -49,6 +49,7 @@ function Routes() {
         <Stack.Screen name="setup" />
         <Stack.Screen name="casting/[id]" />
         <Stack.Screen name="thread/[id]" />
+        <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && role === 'talent'}>
         <Stack.Screen name="(talent)" />

@@ -10,7 +10,7 @@ export async function seedIfEmpty(db: Db, today = new Date().toISOString().slice
   const d = buildSeed(today);
   await db.transaction(async (tx) => {
     await tx.insert(s.orgs).values(d.orgs.map((o) => ({ ...o, divisions: o.divisions ?? null })));
-    await tx.insert(s.users).values(d.users.map((u) => ({ ...u, dateOfBirth: u.dateOfBirth ?? null, orgId: u.orgId ?? null })));
+    await tx.insert(s.users).values(d.users.map((u) => ({ ...u, birthYear: u.birthYear ?? null, adultConfirmedAt: u.birthYear ? new Date().toISOString() : null, orgId: u.orgId ?? null })));
     await tx.insert(s.talentProfiles).values(d.profiles);
     await tx.insert(s.representations).values(d.representations);
     await tx.insert(s.castings).values(d.castings);

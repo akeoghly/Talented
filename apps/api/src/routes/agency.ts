@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { addDays, availabilityInputSchema, packageInputSchema, STATUS_LABEL } from '@talented/core';
-import { and, desc, eq, gte, inArray, lte, ne, notInArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, ne, notInArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { requireOrg, requireRole } from '../context';
@@ -148,7 +148,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     const represented = await db.selectDistinct({ id: representations.talentId }).from(representations).where(eq(representations.status, 'active'));
     const repIds = represented.map((r) => r.id);
     const rows = await db.select().from(talentProfiles).innerJoin(users, eq(users.id, talentProfiles.userId))
-      .where(and(eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), repIds.length ? notInArray(talentProfiles.userId, repIds) : undefined))
+      .where(and(eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), isNull(users.deletionRequestedAt), repIds.length ? notInArray(talentProfiles.userId, repIds) : undefined))
       .then((r) => r.map((x) => x.talent_profiles));
     return rows.filter((p) =>
       (!q.language || p.languages.includes(q.language)) &&

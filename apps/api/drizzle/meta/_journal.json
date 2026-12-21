@@ -15,6 +15,27 @@
       "when": 1797402111317,
       "tag": "0001_phase_a_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797817057251,
+      "tag": "0002_trust_and_data_rights",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797817065904,
+      "tag": "0003_drop_date_of_birth",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797817266495,
+      "tag": "0004_push_token_session",
+      "breakpoints": true
     }
   ]
 }

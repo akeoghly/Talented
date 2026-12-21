@@ -48,7 +48,14 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(tokens.map((t) => ({ to: t.token, title: notice.title, body: notice.body, data: { link: notice.link } }))),
       });
-      if (!res.ok) log.warn({ status: res.status }, 'push send failed');
+      if (!res.ok) {
+        log.warn({ status: res.status }, 'push send failed');
+        return;
+      }
+      // Tokens Expo reports as no longer registered are deleted at once (F18).
+      const tickets = ((await res.json().catch(() => ({}))) as { data?: Array<{ status: string; details?: { error?: string } }> }).data ?? [];
+      const dead = tokens.filter((_t, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((t) => t.token);
+      if (dead.length) await db.delete(pushTokens).where(inArray(pushTokens.token, dead));
     },
     async sendCode(email, code) {
       await sendEmail(email, `${code} is your talented code`, [

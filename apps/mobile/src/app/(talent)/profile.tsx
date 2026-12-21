@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { CalendarDays, ChevronRight, LogOut } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, UserCog } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { DeletionBanner } from '@/ui/account';
 import { Body, Divider, H1, H3, Label, Portrait, Row, Screen, Small } from '@/ui/kit';
 import { Verified } from '@/ui/cards';
 import { colors, type } from '@/ui/theme';
@@ -15,7 +16,7 @@ const RULE: Record<string, string> = {
 };
 
 export default function Profile() {
-  const { me, signOut, switchRole, refresh } = useAuth();
+  const { me, switchRole, refresh } = useAuth();
   const [saving, setSaving] = useState(false);
   const setOpen = async (open: boolean) => {
     setSaving(true);
@@ -27,6 +28,7 @@ export default function Profile() {
     <Screen>
       <View style={{ paddingTop: 12, gap: 20 }}>
         <H1>Profile</H1>
+        <DeletionBanner />
         <Row gap={16}>
           <Portrait tone={p?.tone ?? 0} size={{ w: 96, h: 120 }} radius={14} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -64,7 +66,7 @@ export default function Profile() {
           {others.map((r) => (
             <View key={r}><Item label={`Switch to ${r === 'agency' ? 'agency' : 'company'} account`} onPress={() => switchRole(r)} /><Divider /></View>
           ))}
-          <Item icon={<LogOut size={22} color={colors.ink} strokeWidth={1.75} />} label="Sign out" onPress={signOut} />
+          <Item icon={<UserCog size={22} color={colors.ink} strokeWidth={1.75} />} label="Account and data" sub="Download your data, delete your account, sign out" onPress={() => router.push('/account')} />
         </View>
       </View>
     </Screen>

@@ -47,6 +47,10 @@ const CASES: Case[] = [
   { method: 'GET', route: '/me/availability', allow: TALENT },
   { method: 'PUT', route: '/me/availability', body: {}, allow: TALENT },
   { method: 'GET', route: '/me/applications', allow: TALENT },
+  { method: 'GET', route: '/me/export', allow: SIGNED },
+  // A body without the confirmation word, so nobody's account is really scheduled for deletion here.
+  { method: 'POST', route: '/me/delete', body: {}, allow: SIGNED },
+  { method: 'POST', route: '/me/delete/cancel', allow: SIGNED },
 
   { method: 'GET', route: '/public/castings', allow: EVERYONE },
   { method: 'GET', route: '/public/castings/:id', url: '/public/castings/c_telco', allow: EVERYONE },
@@ -92,7 +96,7 @@ const CASES: Case[] = [
 ];
 
 /** Keys that must never appear in any API response. */
-const NEVER = ['codeHash', 'tokenHash', 'dateOfBirth', 'revokedReason', 'code_hash', 'token_hash', 'date_of_birth'];
+const NEVER = ['codeHash', 'tokenHash', 'dateOfBirth', 'revokedReason', 'code_hash', 'token_hash', 'date_of_birth', 'totpSecret'];
 
 let h: Harness;
 let ip = 0;
@@ -149,7 +153,7 @@ describe('responses never leak private fields', () => {
     for (const r of responses) {
       for (const key of NEVER) if (r.body.includes(`"${key}"`)) leaks.push(`${r.label} as ${r.actor}: ${key}`);
       // Email addresses appear only in a person's own /me.
-      if (!r.label.startsWith('GET /me ') && !r.label.startsWith('GET /me(') && r.label !== 'GET /me' && /@example\.com/.test(r.body)) leaks.push(`${r.label} as ${r.actor}: email`);
+      if (r.label !== 'GET /me' && r.label !== 'GET /me/export' && /@example\.com/.test(r.body)) leaks.push(`${r.label} as ${r.actor}: email`);
     }
     expect(leaks).toEqual([]);
   });

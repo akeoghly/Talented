@@ -20,7 +20,12 @@ export const users = pgTable('users', {
   email: text('email').notNull(),
   name: text('name').notNull().default(''),
   roles: jsonb('roles').$type<Role[]>().notNull().default([]),
-  dateOfBirth: date('date_of_birth', { mode: 'string' }),
+  /** Only the birth year is kept, plus when 18+ was confirmed (F16). */
+  birthYear: integer('birth_year'),
+  adultConfirmedAt: ts('adult_confirmed_at'),
+  /** Set when the person asks to delete their account; purged 14 days later (F14). */
+  deletionRequestedAt: ts('deletion_requested_at'),
+  deletedAt: ts('deleted_at'),
   orgId: text('org_id').references(() => orgs.id),
   /** Checked on every request: suspended and deleted users are refused straight away. */
   status: text('status', { enum: ['active', 'suspended', 'deleted'] }).notNull().default('active'),
@@ -151,6 +156,9 @@ export const messages = pgTable('messages', {
   invite: jsonb('invite').$type<CallbackInvite>(),
   held: boolean('held').notNull().default(false),
   heldReasons: jsonb('held_reasons').$type<string[]>(),
+  /** Held messages stay hidden from the other side until an admin releases them. */
+  review: text('review', { enum: ['released', 'denied'] }),
+  reviewedAt: ts('reviewed_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [index('messages_thread_idx').on(t.threadId, t.createdAt)]);
 
@@ -164,6 +172,8 @@ export const pushTokens = pgTable('push_tokens', {
   token: text('token').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id),
   platform: text('platform', { enum: ['ios', 'android'] }).notNull(),
+  /** The device's session: signing out of it stops its notifications. */
+  sessionId: text('session_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
 
@@ -204,3 +214,35 @@ export const rateLimits = pgTable('rate_limits', {
   count: integer('count').notNull(),
   resetAt: ts('reset_at').notNull(),
 });
+
+/** A person who blocked another: neither can message the other (F12). */
+export const blocks = pgTable('blocks', {
+  blockerId: text('blocker_id').notNull().references(() => users.id),
+  blockedId: text('blocked_id').notNull().references(() => users.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index('blocks_blocked_idx').on(t.blockedId)]);
+
+export const reports = pgTable('reports', {
+  id: text('id').primaryKey(),
+  reporterId: text('reporter_id').notNull().references(() => users.id),
+  subjectType: text('subject_type', { enum: ['user', 'message', 'casting'] }).notNull(),
+  subjectId: text('subject_id').notNull(),
+  reason: text('reason', { enum: ['scam', 'asks_for_money', 'harassment', 'inappropriate', 'fake', 'other'] }).notNull(),
+  note: text('note'),
+  status: text('status', { enum: ['open', 'actioned', 'dismissed'] }).notNull().default('open'),
+  resolution: text('resolution'),
+  resolvedAt: ts('resolved_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => [index('reports_status_idx').on(t.status, t.createdAt)]);
+
+/** Append-only record of sensitive actions (F13). Nothing updates or deletes rows here. */
+export const auditLog = pgTable('audit_log', {
+  id: text('id').primaryKey(),
+  actorType: text('actor_type', { enum: ['user', 'admin', 'system'] }).notNull(),
+  actorId: text('actor_id'),
+  action: text('action').notNull(),
+  subjectType: text('subject_type').notNull(),
+  subjectId: text('subject_id').notNull(),
+  detail: jsonb('detail').$type<Record<string, unknown>>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => [index('audit_subject_idx').on(t.subjectType, t.subjectId), index('audit_created_idx').on(t.createdAt)]);

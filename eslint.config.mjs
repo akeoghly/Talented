@@ -30,7 +30,7 @@ export default tseslint.config(
   },
   {
     // Scripts that are allowed to print.
-    files: ['apps/api/src/server.ts', 'apps/api/src/seed.ts', 'apps/mobile/scripts/**', 'scripts/**'],
+    files: ['apps/api/src/server.ts', 'apps/api/src/seed.ts', 'apps/api/src/jobs.ts', 'apps/mobile/scripts/**', 'scripts/**'],
     rules: { 'no-console': 'off' },
   },
 );

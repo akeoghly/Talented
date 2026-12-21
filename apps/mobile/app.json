@@ -34,9 +34,22 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      ["expo-splash-screen", { "backgroundColor": "#F5F3EF", "image": "./assets/splash-icon.png", "imageWidth": 120 }],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F5F3EF",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
       "expo-secure-store",
-      ["expo-notifications", { "color": "#6236E8" }]
+      [
+        "expo-notifications",
+        {
+          "color": "#6236E8"
+        }
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false

@@ -151,7 +151,7 @@ describe('schemas and seed', () => {
     const ids = new Set(s.users.map((u) => u.id));
     for (const p of s.profiles) expect(ids.has(p.userId)).toBe(true);
     for (const a of s.applications) expect(s.roles.some((r) => r.id === a.roleId && r.castingId === a.castingId)).toBe(true);
-    for (const t of s.users.filter((u) => u.roles.includes('talent'))) expect(isAdult(t.dateOfBirth!, '2026-12-16')).toBe(true);
+    for (const t of s.users.filter((u) => u.roles.includes('talent'))) expect(isAdult(`${t.birthYear}-12-31`, '2026-12-16')).toBe(true);
     expect(s.messages.filter((m) => m.held).every((m) => screenMessage(m.body).hold)).toBe(true);
   });
 });

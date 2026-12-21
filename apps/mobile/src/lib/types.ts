@@ -2,7 +2,7 @@
 import type { ApplicationMode, ApplicationStatus, Category, Role, UsageTerms } from '@talented/core';
 
 export interface Me {
-  user: { id: string; email: string; name: string; roles: Role[] };
+  user: { id: string; email: string; name: string; roles: Role[]; deletionRequestedAt: string | null };
   profile: null | {
     userId: string; displayName: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null;
     languages: string[]; workTypes: string[]; region: string; bio: string | null; photoCount: number; hasReel: boolean; tone: number; openToRepresentation: boolean;

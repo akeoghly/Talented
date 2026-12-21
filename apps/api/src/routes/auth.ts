@@ -117,7 +117,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     if (user.roles.includes('talent')) throw conflict('You already have a talent profile.');
     await db.transaction(async (tx) => {
-      await tx.update(users).set({ name: input.name, dateOfBirth: input.dateOfBirth, roles: [...user.roles, 'talent'] }).where(eq(users.id, user.id));
+      // The full date is checked and then discarded: only the year is kept (F16).
+      await tx.update(users).set({ name: input.name, birthYear: Number(input.dateOfBirth.slice(0, 4)), adultConfirmedAt: new Date().toISOString(), roles: [...user.roles, 'talent'] }).where(eq(users.id, user.id));
       const age = Number(today().slice(0, 4)) - Number(input.dateOfBirth.slice(0, 4));
       await tx.insert(talentProfiles).values({
         userId: user.id, displayName: input.name, playingAgeMin: Math.max(18, age - 3), playingAgeMax: age + 3,
@@ -151,7 +152,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       .from(representations).innerJoin(orgs, eq(orgs.id, representations.agencyId))
       .where(eq(representations.talentId, user.id));
     return {
-      user: { id: user.id, email: user.email, name: user.name, roles: user.roles },
+      user: { id: user.id, email: user.email, name: user.name, roles: user.roles, deletionRequestedAt: user.deletionRequestedAt ? new Date(user.deletionRequestedAt).toISOString() : null },
       profile: profile ?? null,
       org: org ? { id: org.id, kind: org.kind, name: org.name, verification: org.verification } : null,
       representation: reps.find((r) => r.status === 'active') ?? null,
@@ -168,7 +169,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/me/push-token', async (req) => {
     const user = await currentUser(ctx, req);
     const { token, platform } = parse(z.object({ token: z.string().min(10).max(300), platform: z.enum(['ios', 'android']) }), req.body);
-    await db.insert(pushTokens).values({ token, platform, userId: user.id }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: user.id } });
+    const sessionId = req.authUser!.sid;
+    await db.insert(pushTokens).values({ token, platform, userId: user.id, sessionId }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: user.id, sessionId } });
     return { ok: true };
   });
 

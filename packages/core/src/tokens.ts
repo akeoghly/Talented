@@ -13,6 +13,9 @@ export const colors = {
   segment: '#EAE6DF',
   muted: '#5E5A6B',
   coral: '#FF6B57',
+  coral50: '#FFF0ED',
+  /** Coral for text: 5.9:1 on white. */
+  coral700: '#B3321F',
   darkPrimary: '#A98BFF',
 } as const;
 

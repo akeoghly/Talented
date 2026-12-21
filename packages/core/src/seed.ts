@@ -69,7 +69,7 @@ export function buildSeed(today: string): SeedData {
   ];
 
   const users: User[] = [
-    ...talent.map(([id, name, dob]) => ({ id, name, email: `${id.slice(2)}@example.com`, roles: ['talent' as const], dateOfBirth: dob })),
+    ...talent.map(([id, name, dob]) => ({ id, name, email: `${id.slice(2)}@example.com`, roles: ['talent' as const], birthYear: Number(dob.slice(0, 4)) })),
     { id: 'u_amanda', name: 'Amanda Tay', email: DEMO_ACCOUNTS.agency, roles: ['agency'], orgId: 'org_starlight' },
     { id: 'u_grace', name: 'Grace Koh', email: DEMO_ACCOUNTS.company, roles: ['company'], orgId: 'org_northbay' },
     { id: 'u_kelvin', name: 'Kelvin Ho', email: 'kelvin@example.com', roles: ['company'], orgId: 'org_skyline' },
