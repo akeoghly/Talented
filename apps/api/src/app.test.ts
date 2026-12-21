@@ -43,7 +43,7 @@ function post(url: string, payload: object, ip = '127.0.0.1') {
   return app.inject({ method: 'POST', url, payload, remoteAddress: ip });
 }
 const wrong = (email: string) => (codes.get(email) === '000000' ? '111111' : '000000');
-function call(t: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, payload?: object) {
+function call(t: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) {
   return app.inject({ method, url, payload, headers: { authorization: `Bearer ${t}` } });
 }
 
@@ -489,5 +489,56 @@ describe('data rights (F14, F16, F18)', () => {
     const res = await handle.db.execute(sql`select action from audit_log where action like 'account.%'`);
     const actions = (Array.isArray(res) ? res : (res as { rows: Array<{ action: string }> }).rows).map((r) => r.action);
     expect(actions).toEqual(expect.arrayContaining(['account.export', 'account.delete_requested', 'account.delete_cancelled', 'account.purged']));
+  });
+});
+
+describe('report and block (F12)', () => {
+  it('lets people report what they can see, and nothing else', async () => {
+    const daniel = await token('talent');
+    const ok = await call(daniel, 'POST', '/reports', { subjectType: 'message', subjectId: 'm9', reason: 'asks_for_money', note: 'Asked me to pay' });
+    expect(ok.statusCode).toBe(200);
+    expect((await call(await token('agency'), 'POST', '/reports', { subjectType: 'message', subjectId: 'm9', reason: 'scam' })).statusCode).toBe(404);
+    expect((await call(daniel, 'POST', '/reports', { subjectType: 'user', subjectId: 'u_kelvin', reason: 'scam' })).statusCode).toBe(404);
+    expect((await call(daniel, 'POST', '/reports', { subjectType: 'user', subjectId: 'u_starsearch', reason: 'fake' })).statusCode).toBe(200);
+    expect((await call(daniel, 'POST', '/reports', { subjectType: 'casting', subjectId: 'c_airline', reason: 'other' })).statusCode).toBe(200);
+  });
+
+  it('stops messages both ways once someone is blocked, until unblocked', async () => {
+    const daniel = await token('talent');
+    const grace = await token('company');
+    expect((await call(daniel, 'POST', '/blocks', { userId: 'u_grace' })).statusCode).toBe(200);
+    try {
+      expect((await call(grace, 'POST', '/threads/t_bank/messages', { body: 'Hello?' })).json().error).toBe('blocked');
+      expect((await call(daniel, 'POST', '/threads/t_bank/messages', { body: 'Hi' })).json().error).toBe('blocked');
+      expect((await call(grace, 'POST', '/threads/t_bank/invite', { date: '2027-01-05', time: '10:00', durationMinutes: 30, area: 'Tanjong Pagar', address: '1 Somewhere Road' })).json().error).toBe('blocked');
+      const view = (await call(daniel, 'GET', '/threads/t_bank')).json();
+      expect(view.blocked).toContain('u_grace');
+      expect(view.messages.some((m: { senderId: string }) => m.senderId === 'u_grace')).toBe(false);
+      expect(((await call(daniel, 'GET', '/me/blocks')).json() as Array<{ name: string }>)[0]!.name).toBe('Northbay Films');
+    } finally {
+      await call(daniel, 'DELETE', '/blocks/u_grace');
+    }
+    expect((await call(grace, 'POST', '/threads/t_bank/messages', { body: 'Back again' })).statusCode).toBe(200);
+  });
+
+  it('hides talent from Scout for an agency they blocked', async () => {
+    await handle.db.execute(sql`insert into blocks (blocker_id, blocked_id) values ('u_siti', 'u_amanda')`);
+    try {
+      const ids = ((await call(await token('agency'), 'GET', '/agency/scout')).json() as Array<{ id: string }>).map((x) => x.id);
+      expect(ids).not.toContain('u_siti');
+    } finally {
+      await handle.db.execute(sql`delete from blocks where blocker_id = 'u_siti'`);
+    }
+  });
+
+  it('shows a released held message and removes a denied one', async () => {
+    const daniel = await token('talent');
+    const body = async () => ((await call(daniel, 'GET', '/threads/t_scam')).json().messages as Array<{ id: string; body: string; held: boolean }>).find((m) => m.id === 'm9');
+    expect((await body())!.body).toBe('');
+    await handle.db.execute(sql`update messages set review = 'released' where id = 'm9'`);
+    expect((await body())!.body).toContain('portfolio');
+    await handle.db.execute(sql`update messages set review = 'denied' where id = 'm9'`);
+    expect(await body()).toBeUndefined();
+    await handle.db.execute(sql`update messages set review = null where id = 'm9'`);
   });
 });

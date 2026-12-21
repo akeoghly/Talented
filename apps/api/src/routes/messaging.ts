@@ -4,9 +4,9 @@ import { messageInputSchema, screenMessage } from '@talented/core';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { currentUser } from '../context';
-import { castings, messages, notifications, orgs, threadReads, threads, users } from '../db/schema';
+import { blocks, castings, messages, notifications, orgs, threadReads, threads, users } from '../db/schema';
 import { forbidden, HttpError, notFound, parse } from '../http';
-import { assertCanReachOthers } from '../policy';
+import { assertCanReachOthers, blockedAmong } from '../policy';
 import { enforce, HOUR } from '../ratelimit';
 import { iso, newId, nowIso } from '../ids';
 
@@ -27,9 +27,23 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
    */
   function visible(m: typeof messages.$inferSelect, viewerId: string) {
     const mine = m.senderId === viewerId;
+    // An admin released it: it reads like any other message (B7, B8).
+    if (m.held && m.review === 'released') m = { ...m, held: false, heldReasons: null };
     if (m.held && !mine) return { ...m, body: '', heldReasons: m.heldReasons, invite: null, createdAt: iso(m.createdAt) };
     const invite = m.invite && !mine && m.invite.state !== 'confirmed' ? { ...m.invite, address: '' } : m.invite;
     return { ...m, invite, createdAt: iso(m.createdAt) };
+  }
+
+  /** Denied held messages are gone for everyone but the sender; messages from blocked people are hidden. */
+  function shown(m: typeof messages.$inferSelect, viewerId: string, blocked: Set<string>) {
+    if (m.senderId === viewerId) return true;
+    if (m.held && m.review === 'denied') return false;
+    return !blocked.has(m.senderId);
+  }
+
+  async function assertNoBlock(userId: string, participants: string[]) {
+    const blocked = await blockedAmong(ctx, userId, participants.filter((p) => p !== userId));
+    if (blocked.size) throw forbidden('You can’t send messages in this conversation because someone in it is blocked.', 'blocked');
   }
 
   app.get('/threads', async (req) => {
@@ -38,7 +52,9 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
       .where(sql`${threads.participantIds} @> ${JSON.stringify([user.id])}::jsonb`);
     if (!all.length) return [];
     const ids = all.map((x) => x.t.id);
-    const msgs = await db.select().from(messages).where(inArray(messages.threadId, ids)).orderBy(desc(messages.createdAt));
+    const blocked = await blockedAmong(ctx, user.id, [...new Set(all.flatMap((x) => x.t.participantIds))].filter((p) => p !== user.id));
+    const msgs = (await db.select().from(messages).where(inArray(messages.threadId, ids)).orderBy(desc(messages.createdAt)))
+      .filter((m) => shown(m, user.id, blocked));
     const reads = await db.select().from(threadReads).where(and(eq(threadReads.userId, user.id), inArray(threadReads.threadId, ids)));
     const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind, verified: orgs.verification })
       .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, [...new Set(all.flatMap((x) => x.t.participantIds))]));
@@ -65,7 +81,9 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const user = await currentUser(ctx, req);
     const { id } = req.params as { id: string };
     const t = await myThread(user.id, id);
-    const rows = await db.select().from(messages).where(eq(messages.threadId, id)).orderBy(asc(messages.createdAt));
+    const blocked = await blockedAmong(ctx, user.id, t.participantIds.filter((p) => p !== user.id));
+    const rows = (await db.select().from(messages).where(eq(messages.threadId, id)).orderBy(asc(messages.createdAt)))
+      .filter((m) => shown(m, user.id, blocked));
     const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind })
       .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, t.participantIds));
     await db.insert(threadReads).values({ threadId: id, userId: user.id, readAt: nowIso() })
@@ -74,6 +92,11 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
       id: t.id, kind: t.kind, subject: t.subject, castingId: t.castingId,
       people: people.map((p) => ({ id: p.id, name: p.name, org: p.orgName, orgKind: p.orgKind })),
       messages: rows.map((m) => visible(m, user.id)),
+      // People in this conversation the viewer can't message because of a block, either way.
+      blocked: [...blocked],
+      // Of those, the ones this viewer blocked (and so can unblock).
+      blockedByMe: (await db.select({ id: blocks.blockedId }).from(blocks).where(eq(blocks.blockerId, user.id)))
+        .map((b) => b.id).filter((b) => t.participantIds.includes(b)),
     };
   });
 
@@ -82,6 +105,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = req.params as { id: string };
     const t = await myThread(user.id, id);
     await assertCanReachOthers(ctx, user);
+    await assertNoBlock(user.id, t.participantIds);
     await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const { body } = parse(messageInputSchema, req.body);
     const screen = screenMessage(body);
@@ -102,6 +126,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const [c] = t.castingId ? await db.select().from(castings).where(eq(castings.id, t.castingId)) : [];
     if (!user.orgId || t.kind !== 'casting' || !c || c.postedByOrgId !== user.orgId) throw forbidden('Only the casting team sends callback invites.');
     await assertCanReachOthers(ctx, user);
+    await assertNoBlock(user.id, t.participantIds);
     await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const input = parse(z.object({
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),

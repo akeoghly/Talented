@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Link2 } from 'lucide-react-native';
+import { Ban, Flag, Link2 } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { CastingView, RoleView } from '@/lib/types';
@@ -9,11 +10,13 @@ import { CATEGORY_LABEL, closesLabel, MODE_LABEL, shortDate } from '@/lib/format
 import { Verified } from '@/ui/cards';
 import { Body, Button, Divider, ErrorView, Fact, H1, H3, Label, Loading, Pill, Row, Screen, Small, TopBar } from '@/ui/kit';
 import { colors, type } from '@/ui/theme';
+import { ReportSheet, type ReportSubject } from '@/ui/safety';
 
 export default function CastingDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { role, me } = useAuth();
   const qc = useQueryClient();
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
   const q = useQuery({ queryKey: ['casting', id], queryFn: () => api<CastingView>(`/castings/${id}`) });
   const close = useMutation({
     mutationFn: () => api(`/castings/${id}/close`, { method: 'POST' }),
@@ -60,6 +63,11 @@ export default function CastingDetail() {
             {i < c.roles.length - 1 ? <Divider /> : null}
           </View>
         ))}
+        {c.postedByOrgId !== me?.org?.id ? (
+          <Button kind="ghost" small title="Report this casting" icon={<Flag size={16} color={colors.primary800} />}
+            onPress={() => setReporting({ type: 'casting', id: c.id, label: 'this casting' })} />
+        ) : null}
+        <ReportSheet subject={reporting} onClose={() => setReporting(null)} />
       </View>
     </Screen>
   );

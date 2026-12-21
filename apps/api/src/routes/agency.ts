@@ -8,6 +8,7 @@ import { applications, availability, castingRoles, castings, messages, orgs, pac
 import { forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, newToken, today } from '../ids';
 import { ensureRepresentationThread } from '../threads';
+import { blockedAmong } from '../policy';
 import { DAY, enforce, HOUR } from '../ratelimit';
 
 const ACTIVE = ['sent', 'viewed', 'shortlisted', 'callback'] as const;
@@ -147,15 +148,18 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     }), req.query);
     const represented = await db.selectDistinct({ id: representations.talentId }).from(representations).where(eq(representations.status, 'active'));
     const repIds = represented.map((r) => r.id);
-    const rows = await db.select().from(talentProfiles).innerJoin(users, eq(users.id, talentProfiles.userId))
+    const scoutRows = await db.select().from(talentProfiles).innerJoin(users, eq(users.id, talentProfiles.userId))
       .where(and(eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), isNull(users.deletionRequestedAt), repIds.length ? notInArray(talentProfiles.userId, repIds) : undefined))
       .then((r) => r.map((x) => x.talent_profiles));
+    // Talent who blocked anyone at this agency (or were blocked by it) never show up.
+    const blockedIds = await blockedAmong(ctx, user.id, scoutRows.map((p) => p.userId));
+    const rows = scoutRows;
     return rows.filter((p) =>
       (!q.language || p.languages.includes(q.language)) &&
       (q.ageMin === undefined || p.playingAgeMax >= q.ageMin) &&
       (q.ageMax === undefined || p.playingAgeMin <= q.ageMax) &&
       (!q.workType || p.workTypes.includes(q.workType)),
-    ).slice(0, 50).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
+    ).filter((p) => !blockedIds.has(p.userId)).slice(0, 50).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
   });
 
   // ---------- packages ----------

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, MapPin, Send, ShieldAlert } from 'lucide-react-native';
+import { CalendarClock, Ellipsis, MapPin, Send, ShieldAlert } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { MessageView, ThreadDetail } from '@/lib/types';
 import { messageTime, shortDate, time12 } from '@/lib/format';
 import { Button, ErrorView, Field, H3, Loading, Row, Small, TopBar } from '@/ui/kit';
 import { colors, fonts, type } from '@/ui/theme';
+import { ActionMenu, ReportSheet, type ReportSubject } from '@/ui/safety';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function Thread() {
@@ -20,6 +21,12 @@ export default function Thread() {
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const list = useRef<FlatList<MessageView>>(null);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
+  const block = useMutation({
+    mutationFn: (v: { userId: string; on: boolean }) => v.on ? api('/blocks', { body: { userId: v.userId } }) : api(`/blocks/${v.userId}`, { method: 'DELETE' }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['thread', id] }); qc.invalidateQueries({ queryKey: ['threads'] }); },
+  });
 
   useEffect(() => { qc.invalidateQueries({ queryKey: ['threads'] }); }, [qc, q.dataUpdatedAt]);
 
@@ -47,7 +54,21 @@ export default function Thread() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <TopBar title={others.map((o) => o.org ?? o.name).join(', ') || 'Conversation'} sub={t?.subject} />
+        <TopBar title={others.map((o) => o.org ?? o.name).join(', ') || 'Conversation'} sub={t?.subject}
+          right={others.length ? (
+            <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report or block" style={{ padding: 8 }}>
+              <Ellipsis size={24} color={colors.ink} />
+            </Pressable>
+          ) : undefined} />
+        <ActionMenu open={menu} onClose={() => setMenu(false)} actions={others.flatMap((o) => {
+          const name = o.org ?? o.name;
+          const isBlocked = !!t?.blockedByMe.includes(o.id);
+          return [
+            { label: `Report ${name}`, onPress: () => setReporting({ type: 'user', id: o.id, label: name }), destructive: true },
+            { label: isBlocked ? `Unblock ${name}` : `Block ${name}`, onPress: () => block.mutate({ userId: o.id, on: !isBlocked }) },
+          ];
+        })} />
+        <ReportSheet subject={reporting} onClose={() => setReporting(null)} />
         {q.isLoading ? <Loading /> : !t ? <ErrorView error={q.error} retry={q.refetch} /> : (
           <FlatList
             ref={list}
@@ -71,19 +92,27 @@ export default function Thread() {
                 );
               }
               return (
-                <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
+                <Pressable onLongPress={mine ? undefined : () => setReporting({ type: 'message', id: m.id, label: 'this message' })}
+                  accessibilityHint={mine ? undefined : 'Long press to report'} style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
                   {!mine && others.length > 1 ? <Small>{nameOf(m.senderId)}</Small> : null}
                   <View style={[st.bubble, mine ? st.mine : st.theirs, m.held && { opacity: 0.6 }]}>
                     <Text style={[type.body, mine && { color: '#FFF' }]}>{m.body}</Text>
                   </View>
                   <Small>{m.held ? 'Held for review' : messageTime(m.createdAt)}</Small>
-                </View>
+                </Pressable>
               );
             }}
           />
         )}
         {inviting && t ? <InviteForm threadId={t.id} onDone={() => { setInviting(false); qc.invalidateQueries({ queryKey: ['thread', id] }); }} onCancel={() => setInviting(false)} /> : (
-          <View style={st.composer}>
+          t && t.blocked.length ? (
+            <View style={[st.composer, { gap: 8 }]}>
+              <Small style={{ color: colors.ink }}>{t.blockedByMe.length ? 'You blocked someone in this conversation, so messages are off.' : 'You can’t send messages in this conversation.'}</Small>
+              {t.blockedByMe.map((b) => (
+                <Button key={b} small kind="outline" title={`Unblock ${nameOf(b)}`} busy={block.isPending} onPress={() => block.mutate({ userId: b, on: false })} />
+              ))}
+            </View>
+          ) : <View style={st.composer}>
             {notice ? <Small style={{ color: colors.ink }}>{notice}</Small> : null}
             {send.error ? <Small style={{ color: colors.ink }}>⚠ {send.error.message}</Small> : null}
             {isOrg && t?.kind === 'casting' ? (

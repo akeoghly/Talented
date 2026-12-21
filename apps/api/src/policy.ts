@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray, or } from 'drizzle-orm';
 import type { Ctx, OrgRow, UserRow } from './context';
-import { orgs } from './db/schema';
+import { blocks, orgs, users } from './db/schema';
 import { forbidden } from './http';
 
 /**
@@ -27,4 +27,27 @@ export async function assertCanReachOthers(ctx: Ctx, user: UserRow): Promise<Org
   const org = await orgFor(ctx, user);
   if (user.orgId && (!org || org.verification !== 'verified')) throw notVerified();
   return org;
+}
+
+/**
+ * Blocks (F12). A block against someone in an organisation covers the whole
+ * organisation, so a blocked company can't simply message from another seat.
+ * Returns the ids among `others` that the user can't contact, in either direction.
+ */
+export async function blockedAmong(ctx: Ctx, userId: string, others: string[]): Promise<Set<string>> {
+  if (!others.length) return new Set();
+  const people = await ctx.db.select({ id: users.id, orgId: users.orgId }).from(users).where(inArray(users.id, [userId, ...others]));
+  const orgOfId = new Map(people.map((p) => [p.id, p.orgId]));
+  const rows = await ctx.db.select().from(blocks).where(or(eq(blocks.blockerId, userId), inArray(blocks.blockerId, others), eq(blocks.blockedId, userId), inArray(blocks.blockedId, others)));
+  const sameSide = (a: string, b: string) => a === b || (!!orgOfId.get(a) && orgOfId.get(a) === orgOfId.get(b));
+  // Org membership of blocked people we haven't loaded (other seats of a blocked org).
+  const extra = rows.flatMap((r) => [r.blockerId, r.blockedId]).filter((id) => !orgOfId.has(id));
+  if (extra.length) {
+    for (const p of await ctx.db.select({ id: users.id, orgId: users.orgId }).from(users).where(inArray(users.id, extra))) orgOfId.set(p.id, p.orgId);
+  }
+  const out = new Set<string>();
+  for (const other of others) {
+    if (rows.some((r) => (sameSide(r.blockerId, userId) && sameSide(r.blockedId, other)) || (sameSide(r.blockerId, other) && sameSide(r.blockedId, userId)))) out.add(other);
+  }
+  return out;
 }

@@ -20,7 +20,7 @@ const ORGS: Actor[] = ['agency', 'company', 'otherCompany', 'pendingOrg'];
 const VERIFIED_ORGS: Actor[] = ['agency', 'company', 'otherCompany'];
 
 interface Case {
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   route: string;
   url?: string | ((h: Harness) => Promise<string>);
   body?: object;
@@ -89,6 +89,11 @@ const CASES: Case[] = [
   { method: 'POST', route: '/threads/:id/invite', url: '/threads/t_bank/invite', body: {}, allow: ['company'], why: 'only the posting organisation invites to callbacks' },
   { method: 'POST', route: '/messages/:id/respond', url: '/messages/m4/respond', body: { response: 'declined' }, allow: ['talent'], why: 'only the invited talent answers, not their agency' },
   { method: 'GET', route: '/notifications', allow: SIGNED },
+  { method: 'POST', route: '/reports', body: {}, allow: SIGNED },
+  { method: 'POST', route: '/reports', body: { subjectType: 'message', subjectId: 'm9', reason: 'scam' }, allow: ['talent', 'pendingOrg'], why: 'only people in the conversation can report its messages; the sender gets 400' },
+  { method: 'GET', route: '/me/blocks', allow: SIGNED },
+  { method: 'POST', route: '/blocks', body: {}, allow: SIGNED },
+  { method: 'DELETE', route: '/blocks/:userId', url: '/blocks/u_nobody', allow: SIGNED },
   { method: 'POST', route: '/notifications/read', allow: SIGNED },
   // Last: signing out everywhere ends every session the other cases use.
   { method: 'POST', route: '/auth/sign-out', allow: SIGNED, freshSession: true },
