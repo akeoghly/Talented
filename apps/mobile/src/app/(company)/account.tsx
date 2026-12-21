@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { Verified } from '@/ui/cards';
 import { DataAndDeletion, DeletionBanner } from '@/ui/account';
+import { LegalFooter } from '@/ui/legal';
 import { Body, Button, Divider, H1, H3, Label, Row, Screen, Small } from '@/ui/kit';
 import { PendingBanner } from '@/ui/org';
 import { colors } from '@/ui/theme';
@@ -27,6 +28,7 @@ export default function Account() {
         <Divider />
         {others.map((r) => <Button key={r} kind="outline" title={`Switch to ${r} account`} onPress={() => switchRole(r)} />)}
         <DataAndDeletion />
+        <LegalFooter />
       </View>
     </Screen>
   );

@@ -4,3 +4,4 @@ export * from './safety';
 export * from './schemas';
 export * from './tokens';
 export * from './seed';
+export * from './legal';

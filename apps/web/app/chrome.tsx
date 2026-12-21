@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { LEGAL_PATHS } from '@talented/core';
 import { APP_URL } from '@/lib/api';
+import { COMPANY } from '@/lib/company';
 
 export function Nav() {
   return (
@@ -20,8 +22,20 @@ export function Footer() {
   return (
     <footer>
       <div className="wrap">
-        <span>© {new Date().getFullYear()} Talented · Singapore</span>
-        <span>Talent never pay to apply. Every business is checked against ACRA records.</span>
+        <div className="footer-col">
+          <span>© {new Date().getFullYear()} Talented · Singapore</span>
+          <span>Talented is a product of {COMPANY.name}.</span>
+        </div>
+        <div className="footer-col">
+          <span>Talent never pay to apply. Every business is checked against ACRA records.</span>
+          <nav className="footer-links" aria-label="Legal">
+            <Link href={LEGAL_PATHS.terms}>Terms</Link>
+            <Link href={LEGAL_PATHS.privacy}>Privacy</Link>
+            <Link href={LEGAL_PATHS.guidelines}>Community guidelines</Link>
+            <Link href={LEGAL_PATHS.noFees}>No fees, ever</Link>
+            <a href={`mailto:${COMPANY.emails.support}`}>Contact</a>
+          </nav>
+        </div>
       </div>
     </footer>
   );

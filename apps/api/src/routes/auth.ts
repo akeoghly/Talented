@@ -159,7 +159,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     if (user.roles.includes('talent')) throw conflict('You already have a talent profile.');
     await db.transaction(async (tx) => {
       // The full date is checked and then discarded: only the year is kept (F16).
-      await tx.update(users).set({ name: input.name, birthYear: Number(input.dateOfBirth.slice(0, 4)), adultConfirmedAt: new Date().toISOString(), roles: [...user.roles, 'talent'] }).where(eq(users.id, user.id));
+      await tx.update(users).set({ name: input.name, birthYear: Number(input.dateOfBirth.slice(0, 4)), adultConfirmedAt: new Date().toISOString(), roles: [...user.roles, 'talent'], termsVersion: input.termsVersion, termsAcceptedAt: new Date().toISOString() }).where(eq(users.id, user.id));
       const age = Number(today().slice(0, 4)) - Number(input.dateOfBirth.slice(0, 4));
       await tx.insert(talentProfiles).values({
         userId: user.id, displayName: input.name, playingAgeMin: Math.max(18, age - 3), playingAgeMax: age + 3,
@@ -181,7 +181,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     await db.transaction(async (tx) => {
       // New organisations wait for a manual review against ACRA records before posting or messaging.
       await tx.insert(orgs).values({ id, kind: input.kind, name: input.name, uen, verification: 'pending', divisions: input.kind === 'agency' ? [] : null });
-      await tx.update(users).set({ orgId: id, name: user.name || input.yourName, roles: [...new Set([...user.roles, input.kind])] }).where(eq(users.id, user.id));
+      await tx.update(users).set({ orgId: id, name: user.name || input.yourName, roles: [...new Set([...user.roles, input.kind])], termsVersion: input.termsVersion, termsAcceptedAt: new Date().toISOString() }).where(eq(users.id, user.id));
     });
     // The ACRA lookup runs in the background; the admin page shows its result.
     void checkAcra(ctx, id).catch((err) => req.log.warn({ err }, 'ACRA check failed'));

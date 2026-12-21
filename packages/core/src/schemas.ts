@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isPlausibleUen } from './rules';
 import { contactDetailsIn } from './safety';
+import { TERMS_VERSION } from './legal';
 
 /**
  * Self-tape links (SECURITY.md F10). Only https links on video hosts that casting
@@ -58,18 +59,23 @@ export const verifyCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/),
 });
 
+/** Sign-up records agreement to the current terms and privacy notice (legal.ts). */
+const acceptedTerms = z.literal(TERMS_VERSION, { error: 'Please agree to the current terms of service and privacy notice.' });
+
 export const talentSignUpSchema = z.object({
   name: z.string().trim().min(2).max(80),
   dateOfBirth: isoDate,
   workTypes: z.array(z.enum(WORK_TYPES)).min(1),
   languages: z.array(z.string().min(2).max(30)).min(1),
   region: z.string().trim().min(2).max(40),
+  termsVersion: acceptedTerms,
 });
 
 export const orgSignUpSchema = z.object({
   kind: z.enum(['agency', 'company']),
   name: z.string().trim().min(2).max(120),
   uen: z.string().trim().refine(isPlausibleUen, 'That doesn’t look like a Singapore UEN'),
+  termsVersion: acceptedTerms,
 });
 
 export const usageSchema = z.object({

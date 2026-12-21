@@ -14,3 +14,5 @@ android/
 
 # Python packages downloaded by tools; never part of the repo
 *.whl
+apps/web/AGENTS.md
+apps/mobile/store/raw/

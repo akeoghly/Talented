@@ -69,7 +69,7 @@ export async function exportFor(db: Db, userId: string) {
     about: 'Everything talented holds about you. talented is a product of Maak. Questions: dpo@talented.sg',
     account: {
       id: user!.id, email: user!.email, name: user!.name, roles: user!.roles, birthYear: user!.birthYear,
-      adultConfirmedAt: iso(user!.adultConfirmedAt), createdAt: iso(user!.createdAt), deletionRequestedAt: iso(user!.deletionRequestedAt),
+      adultConfirmedAt: iso(user!.adultConfirmedAt), termsVersion: user!.termsVersion, termsAcceptedAt: iso(user!.termsAcceptedAt), createdAt: iso(user!.createdAt), deletionRequestedAt: iso(user!.deletionRequestedAt),
     },
     organisation: org ?? null,
     talentProfile: profile ?? null,

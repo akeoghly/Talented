@@ -408,7 +408,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 | Messages and invites | `messages` | Thread participants | 24 months after the last message, then deleted | Nightly job |
 | Held and reported content | `messages`, `reports` | You (moderator) | 24 months after a decision | Nightly job |
 | Sign-in codes | `sign_in_codes` | Nobody | 10 minutes | Expiry check plus hourly purge |
-| Sessions | `sessions` | The user (device list) | 90 days after last use | Nightly job |
+| Sessions | `sessions` | The user (device list) | Ends after 30 days unused or 90 days at most; deleted 30 days later | Nightly job |
 | Packages | `packages` | The agency; the client through the link | 30 days after expiry | Nightly job |
 | Push tokens | `push_tokens` | Nobody | Until the device unregisters or signs out | Push receipts plus sign-out |
 | Notifications | `notifications` | The user | 90 days | Nightly job |

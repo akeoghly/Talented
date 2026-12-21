@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@talented/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
@@ -54,7 +55,7 @@ describe('auth and onboarding', () => {
 
   it('signs in with an email code and keeps under-18s out', async () => {
     const t = await signInAs('new.person@example.com');
-    const base = { name: 'New Person', workTypes: ['acting'], languages: ['English'], region: 'East' };
+    const base = { termsVersion: TERMS_VERSION, name: 'New Person', workTypes: ['acting'], languages: ['English'], region: 'East' };
     const young = await call(t, 'POST', '/me/talent', { ...base, dateOfBirth: `${new Date().getFullYear() - 17}-01-01` });
     expect(young.statusCode).toBe(403);
     expect(young.json().error).toBe('under_age');
@@ -70,8 +71,8 @@ describe('auth and onboarding', () => {
 
   it('checks UEN format and holds new organisations for verification', async () => {
     const t = await signInAs('owner@example.com');
-    expect((await call(t, 'POST', '/orgs', { kind: 'company', name: 'Test Co', uen: '12345', yourName: 'Owner' })).statusCode).toBe(400);
-    const ok = await call(t, 'POST', '/orgs', { kind: 'company', name: 'Test Co', uen: '202412345A', yourName: 'Owner' });
+    expect((await call(t, 'POST', '/orgs', { termsVersion: TERMS_VERSION, kind: 'company', name: 'Test Co', uen: '12345', yourName: 'Owner' })).statusCode).toBe(400);
+    const ok = await call(t, 'POST', '/orgs', { termsVersion: TERMS_VERSION, kind: 'company', name: 'Test Co', uen: '202412345A', yourName: 'Owner' });
     expect(ok.json().verification).toBe('pending');
     const post = await call(t, 'POST', '/castings', {});
     expect(post.json().error).toBe('not_verified');
@@ -506,7 +507,7 @@ describe('data rights (F14, F16, F18)', () => {
 
   it('keeps only the birth year after the 18+ check', async () => {
     const t = await signInAs('dob@example.com');
-    await call(t, 'POST', '/me/talent', { name: 'Dob Person', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1994-03-07' });
+    await call(t, 'POST', '/me/talent', { termsVersion: TERMS_VERSION, name: 'Dob Person', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1994-03-07' });
     const res = await handle.db.execute(sql`select * from users where email = 'dob@example.com'`);
     const row = (Array.isArray(res) ? res : (res as { rows: Record<string, unknown>[] }).rows)[0]!;
     expect(row.birth_year).toBe(1994);
@@ -529,7 +530,7 @@ describe('data rights (F14, F16, F18)', () => {
   it('deletes an account after a 14-day grace period, which can be cancelled', async () => {
     const email = 'leaving@example.com';
     const a = await signInFresh(email);
-    await call(a.accessToken, 'POST', '/me/talent', { name: 'Leaving Soon', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1990-01-01' });
+    await call(a.accessToken, 'POST', '/me/talent', { termsVersion: TERMS_VERSION, name: 'Leaving Soon', workTypes: ['acting'], languages: ['English'], region: 'East', dateOfBirth: '1990-01-01' });
     const b = await signInFresh(email);
     expect((await call(a.accessToken, 'POST', '/me/delete', { confirm: 'yes' })).statusCode).toBe(400);
     const req = await call(a.accessToken, 'POST', '/me/delete', { confirm: 'DELETE' });

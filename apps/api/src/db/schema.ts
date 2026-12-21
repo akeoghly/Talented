@@ -29,6 +29,9 @@ export const users = pgTable('users', {
   /** Only the birth year is kept, plus when 18+ was confirmed (F16). */
   birthYear: integer('birth_year'),
   adultConfirmedAt: ts('adult_confirmed_at'),
+  /** Which terms and privacy notice version the person agreed to at sign-up, and when (SECURITY.md §4.4). */
+  termsVersion: text('terms_version'),
+  termsAcceptedAt: ts('terms_accepted_at'),
   /** Set when the person asks to delete their account; purged 14 days later (F14). */
   deletionRequestedAt: ts('deletion_requested_at'),
   deletedAt: ts('deleted_at'),

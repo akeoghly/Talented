@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useAuth } from '@/lib/auth';
 import { DataAndDeletion } from '@/ui/account';
+import { LegalFooter } from '@/ui/legal';
 import { Button, H3, Label, Screen, Small, TopBar } from '@/ui/kit';
 import { colors } from '@/ui/theme';
 
@@ -19,6 +20,7 @@ export default function AccountScreen() {
         </View>
         {others.map((r) => <Button key={r} kind="outline" title={`Switch to ${r} account`} onPress={() => switchRole(r)} />)}
         <DataAndDeletion />
+        <LegalFooter />
       </View>
     </Screen>
   );

@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/lib/auth';
 import { Body, Button, Field, H1, Screen, Small, TopBar } from '@/ui/kit';
 import { colors } from '@/ui/theme';
+import { LegalLink } from '@/ui/legal';
 
 const LEAD: Record<string, string> = {
   talent: 'We’ll send a 6-digit code. No password to remember.',
@@ -56,7 +57,7 @@ export default function SignIn() {
               autoComplete="email" textContentType="emailAddress" autoFocus placeholder="you@example.com" error={error ?? undefined} />
           )}
           {sent ? <Button kind="ghost" small title="Use a different email" onPress={() => { setSent(false); setCode(''); setDevCode(null); }} /> : null}
-          <Small>By continuing you confirm you are 18 or over.</Small>
+          <Small>By continuing you confirm you are 18 or over. See our <LegalLink page="terms">terms</LegalLink> and <LegalLink page="privacy">privacy notice</LegalLink>.</Small>
         </View>
       </Screen>
     </KeyboardAvoidingView>

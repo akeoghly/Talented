@@ -1,3 +1,4 @@
+import { TERMS_VERSION } from '@talented/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { harness, type Harness } from './test/actors';
@@ -63,7 +64,7 @@ describe('admin moderation', () => {
     await h.app.inject({ method: 'POST', url: '/auth/code', payload: { email: 'owner@testco.sg' }, remoteAddress: '198.51.100.200' });
     const user = (await h.app.inject({ method: 'POST', url: '/auth/verify', payload: { email: 'owner@testco.sg', code: h.codes.get('owner@testco.sg') }, remoteAddress: '198.51.100.200' })).json().accessToken;
     const auth = { authorization: `Bearer ${user}` };
-    const org = (await h.app.inject({ method: 'POST', url: '/orgs', headers: auth, payload: { kind: 'company', name: 'Test Co', uen: '202412345A', yourName: 'Owner' } })).json();
+    const org = (await h.app.inject({ method: 'POST', url: '/orgs', headers: auth, payload: { termsVersion: TERMS_VERSION, kind: 'company', name: 'Test Co', uen: '202412345A', yourName: 'Owner' } })).json();
     expect((await h.app.inject({ method: 'POST', url: '/castings', headers: auth, payload: {} })).json().error).toBe('not_verified');
 
     const check = (await send('POST', `/admin/orgs/${org.id}/acra-check`, { token })).json();
@@ -82,7 +83,7 @@ describe('admin moderation', () => {
       const from = `198.51.100.${(ip++ % 50) + 150}`;
       await h.app.inject({ method: 'POST', url: '/auth/code', payload: { email }, remoteAddress: from });
       const t = (await h.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: h.codes.get(email) }, remoteAddress: from })).json().accessToken;
-      return h.app.inject({ method: 'POST', url: '/orgs', headers: { authorization: `Bearer ${t}` }, payload: { kind: 'company', name, uen: '201999999Z', yourName: 'Someone' } });
+      return h.app.inject({ method: 'POST', url: '/orgs', headers: { authorization: `Bearer ${t}` }, payload: { termsVersion: TERMS_VERSION, kind: 'company', name, uen: '201999999Z', yourName: 'Someone' } });
     };
     const squatter = await signUp('first@squat.example', 'Real Brand Pte Ltd');
     const real = await signUp('ops@realbrand.example', 'Real Brand Pte Ltd');
