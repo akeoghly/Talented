@@ -11,3 +11,6 @@ coverage/
 .data/
 ios/
 android/
+
+# Python packages downloaded by tools; never part of the repo
+*.whl
