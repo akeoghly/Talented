@@ -13,9 +13,52 @@ export interface Notice {
   link?: string;
 }
 
+/** Shown in the sign-in code email (SECURITY.md §4.1). */
+export interface CodeRequestInfo {
+  /** e.g. "Safari on iPhone"; what the request claimed. */
+  device: string | null;
+  /** e.g. "Singapore, Singapore"; only from our own edge, otherwise null. */
+  location: string | null;
+  /** Ends every session on the account. */
+  notMeUrl: string;
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** HTML that's already safe: the output of html`` below. */
+class SafeHtml {
+  constructor(readonly value: string) {}
+  toString() { return this.value; }
+}
+
+/** Builds HTML with every interpolated value escaped, unless it's SafeHtml from another html`` call. */
+function html(strings: TemplateStringsArray, ...values: Array<string | SafeHtml>): SafeHtml {
+  let out = strings[0]!;
+  values.forEach((v, i) => { out += (v instanceof SafeHtml ? v.value : escapeHtml(v)) + strings[i + 1]!; });
+  return new SafeHtml(out);
+}
+
+/** Plain HTML that every mail client shows the same; the text part says the same thing. */
+export function codeEmailHtml(code: string, info?: CodeRequestInfo): string {
+  const from = info ? [info.device, info.location].filter(Boolean).join(', near ') : '';
+  const where = from ? html`<p style="margin:0 0 16px">Requested from ${from}.</p>` : html``;
+  const notMe = info
+    ? html`<p style="margin:0 0 16px">Didn’t ask for this? <a href="${info.notMeUrl}" style="color:#6236E8">This wasn’t me</a> signs you out everywhere.</p>`
+    : html``;
+  return html`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Your talented code</title></head>
+<body style="margin:0;padding:24px;background:#F6F4FB;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1C1530">
+<div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">
+<p style="margin:0 0 8px;font-size:15px">Your talented sign-in code is</p>
+<p style="margin:0 0 20px;font-size:32px;font-weight:700;letter-spacing:6px">${code}</p>
+<p style="margin:0 0 16px">It expires in 10 minutes.</p>${where}
+<p style="margin:0 0 16px">talented will never ask you for this code by phone, message or email.</p>${notMe}
+<p style="margin:24px 0 0;font-size:12px;color:#6B6480">talented, a product of Maak · talented.sg</p>
+</div></body></html>`.value;
+}
+
 export interface Services {
   notify(userIds: string[], notice: Notice): Promise<void>;
-  sendCode(email: string, code: string): Promise<void>;
+  sendCode(email: string, code: string, info?: CodeRequestInfo): Promise<void>;
   /** Too many wrong codes: tell the inbox owner that sign-in is paused. */
   sendLockout(email: string): Promise<void>;
   /** Admin page sign-in code. */
@@ -26,7 +69,7 @@ export interface Services {
 
 /** Stores an in-app notification and sends a push through Expo's push service when enabled. */
 export function createServices(db: Db, config: Config, log: FastifyBaseLogger): Services {
-  async function sendEmail(to: string, subject: string, text: string, devOnly?: { code: string }) {
+  async function sendEmail(to: string, subject: string, text: string, devOnly?: { code: string }, html?: string) {
     if (config.email.provider === 'log') {
       // Local and test only: loadConfig refuses to start staging or production without an email key.
       log.info({ to, subject, ...(devOnly ?? {}) }, 'email (not sent: no email provider configured locally)');
@@ -35,7 +78,7 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${config.email.apiKey}` },
-      body: JSON.stringify({ from: config.email.from, to: [to], subject, text }),
+      body: JSON.stringify({ from: config.email.from, to: [to], subject, text, ...(html ? { html } : {}) }),
     });
     if (!res.ok) throw new Error(`email send failed: ${res.status}`);
   }
@@ -62,12 +105,15 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
       const dead = tokens.filter((_t, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((t) => t.token);
       if (dead.length) await db.delete(pushTokens).where(inArray(pushTokens.token, dead));
     },
-    async sendCode(email, code) {
+    async sendCode(email, code, info) {
+      const where = info && (info.device || info.location) ? `Requested from ${[info.device, info.location].filter(Boolean).join(', near ')}.` : null;
       await sendEmail(email, `${code} is your talented code`, [
         `Your sign-in code is ${code}. It expires in 10 minutes.`,
+        ...(where ? ['', where] : []),
         '',
-        'talented will never ask you for this code by phone, message or email. If you didn’t ask for it, ignore this email: nobody can sign in without the code.',
-      ].join('\n'), { code });
+        'talented will never ask you for this code by phone, message or email.',
+        ...(info ? ['', `Didn’t ask for this? Nobody can sign in without the code. To sign out everywhere, open: ${info.notMeUrl}`] : []),
+      ].join('\n'), { code }, codeEmailHtml(code, info));
     },
     async sendAdminCode(email, code) {
       await sendEmail(email, `${code} is your talented admin code`, [

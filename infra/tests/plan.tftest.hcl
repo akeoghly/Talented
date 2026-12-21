@@ -1,0 +1,146 @@
+# Offline checks of the infrastructure's logic, with every provider mocked:
+#   terraform init -backend=false && terraform test
+# Nothing is created anywhere.
+
+mock_provider "google" {
+  mock_resource "google_service_account" {
+    defaults = {
+      name   = "projects/test/serviceAccounts/sa@test.iam.gserviceaccount.com"
+      email  = "sa@test.iam.gserviceaccount.com"
+      member = "serviceAccount:sa@test.iam.gserviceaccount.com"
+    }
+  }
+  mock_resource "google_iam_workload_identity_pool" {
+    defaults = { name = "projects/123/locations/global/workloadIdentityPools/github" }
+  }
+  mock_resource "google_artifact_registry_repository" {
+    defaults = { name = "talented" }
+  }
+}
+mock_provider "random" {}
+mock_provider "neon" {
+  mock_resource "neon_project" {
+    defaults = {
+      database_host        = "ep-test.ap-southeast-1.aws.neon.tech"
+      database_host_pooler = "ep-test-pooler.ap-southeast-1.aws.neon.tech"
+      database_name        = "talented"
+      database_user        = "talented_owner"
+      database_password    = "ownerpassword"
+      default_branch_id    = "br-test"
+    }
+  }
+  mock_resource "neon_role" {
+    defaults = { password = "apppassword" }
+  }
+}
+mock_provider "cloudflare" {
+  mock_resource "cloudflare_account_token" {
+    defaults = { id = "token-id", value = "token-value" }
+  }
+  mock_resource "cloudflare_pages_project" {
+    defaults = { subdomain = "talented-app.pages.dev" }
+  }
+}
+
+variables {
+  staging_project_id        = "talented-staging-test"
+  production_project_id     = "talented-prod-test"
+  cloudflare_account_id     = "0123456789abcdef0123456789abcdef"
+  cloudflare_zone_id        = "fedcba9876543210fedcba9876543210"
+  github_repository_id      = "123456789"
+  admin_emails              = ["owner@example.com"]
+  resend_api_key_staging    = "re_staging"
+  resend_api_key_production = "re_production"
+  # Terraform's mocks can't fake Cloudflare's list-shaped lookup, so ids are given.
+  cloudflare_permission_group_ids = { r2_write = "pg-r2-write", r2_read = "pg-r2-read", pages_write = "pg-pages" }
+}
+
+run "first_apply_points_dns_straight_at_google" {
+  command = apply
+
+  assert {
+    condition     = length(cloudflare_ruleset.edge_secret) == 0
+    error_message = "No edge secret rule until edge_enabled is turned on."
+  }
+  assert {
+    condition     = !module.production.cloudflare_dns_record_proxied
+    error_message = "Records must be DNS-only while Google issues certificates."
+  }
+  assert {
+    condition     = module.production.api_env.TRUST_PROXY == "1"
+    error_message = "Without Cloudflare, only Cloud Run's own hop is trusted."
+  }
+  assert {
+    condition     = !strcontains(module.production.api_env_file_keys, "EDGE_SECRET")
+    error_message = "The API mustn't demand an edge secret Cloudflare isn't sending yet."
+  }
+}
+
+run "keyless_deploys_are_limited_to_repo_environment_and_main" {
+  command = apply
+
+  assert {
+    condition     = module.production.wif_condition == "assertion.repository_id == '123456789' && assertion.environment == 'production' && assertion.ref == 'refs/heads/main'"
+    error_message = "Production deploys must come only from this repository's production environment on main."
+  }
+  assert {
+    condition     = module.staging.wif_condition == "assertion.repository_id == '123456789' && assertion.environment == 'staging' && assertion.ref == 'refs/heads/main'"
+    error_message = "Staging credentials must not be usable from the production environment, or the other way round."
+  }
+}
+
+run "apex_website_uses_googles_addresses" {
+  command = apply
+
+  assert {
+    condition     = length(module.production.apex_records) == 8
+    error_message = "talented.sg needs Google's 4 A and 4 AAAA records."
+  }
+  assert {
+    condition     = length(module.staging.apex_records) == 0
+    error_message = "Staging lives on sub-domains only."
+  }
+  assert {
+    condition     = contains(keys(module.production.mapped_hosts), "www.talented.sg") && !contains(keys(module.staging.mapped_hosts), "www.talented.sg")
+    error_message = "Only production maps www."
+  }
+  assert {
+    condition     = module.production.api_env.CORS_ORIGINS == "https://talented.sg,https://app.talented.sg,https://admin.talented.sg"
+    error_message = "CORS origins must be exactly the three production web origins."
+  }
+}
+
+run "edge_on_adds_the_secret_everywhere_it_is_needed" {
+  command = apply
+
+  variables {
+    edge_enabled = { staging = false, production = true }
+  }
+
+  assert {
+    condition     = length(cloudflare_ruleset.edge_secret) == 1 && length(cloudflare_ruleset.edge_secret[0].rules) == 1
+    error_message = "One edge secret rule, for production's API only."
+  }
+  assert {
+    condition     = cloudflare_ruleset.edge_secret[0].rules[0].expression == "(http.host eq \"api.talented.sg\")"
+    error_message = "The rule must match the production API host exactly."
+  }
+  assert {
+    condition     = strcontains(module.production.api_env_file_keys, "EDGE_SECRET") && module.production.api_env.TRUST_PROXY == "2"
+    error_message = "With Cloudflare in front the API needs the secret and trusts two hops."
+  }
+  assert {
+    condition     = module.production.cloudflare_dns_record_proxied && !module.staging.cloudflare_dns_record_proxied
+    error_message = "Only production is proxied."
+  }
+}
+
+run "dmarc_policy_is_checked" {
+  command = plan
+
+  variables {
+    dmarc_policy = "maybe"
+  }
+
+  expect_failures = [var.dmarc_policy]
+}

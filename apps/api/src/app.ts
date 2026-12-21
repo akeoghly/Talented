@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Config } from './config';
@@ -45,6 +46,22 @@ export function corsOrigin(allowed: string[]) {
   return (origin: string | undefined, cb: (err: Error | null, allow: boolean) => void) => cb(null, !origin || set.has(origin));
 }
 
+/**
+ * Behind Cloudflare, every request must carry the secret our edge adds (B1). Without
+ * this, anyone could call the Cloud Run origin directly with a made-up
+ * X-Forwarded-For (to dodge per-IP limits) or made-up location headers (shown in
+ * sign-in emails). /health stays open for Cloud Run's own probes; it reveals nothing.
+ */
+export function edgeOnly(app: FastifyInstance, secret: string) {
+  const want = createHash('sha256').update(secret).digest();
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url === '/health') return;
+    const got = req.headers['x-talented-edge'];
+    const ok = typeof got === 'string' && timingSafeEqual(createHash('sha256').update(got).digest(), want);
+    if (!ok) return reply.status(403).send({ error: 'direct_access', message: 'Requests must come through talented’s own edge.' });
+  });
+}
+
 /** The API serves only JSON: nothing in it should render, frame or be cached by shared caches (F15). */
 function securityHeaders(app: FastifyInstance, config: Config) {
   const server = config.appEnv === 'staging' || config.appEnv === 'production';
@@ -71,6 +88,7 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
     credentials: true,
     allowedHeaders: ['authorization', 'content-type', 'x-talented-client'],
   });
+  if (opts.config.edgeSecret) edgeOnly(app, opts.config.edgeSecret);
   perIpLimit(app);
   securityHeaders(app, opts.config);
   const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log), media: opts.media ?? createMediaStore(opts.config) };

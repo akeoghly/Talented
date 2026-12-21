@@ -13,6 +13,8 @@ import { checkAcra } from './admin';
 import { newId, today } from '../ids';
 import { photosOf } from '../photos';
 import { clearSessionCookie, deliverSession, isWebClient, refreshCookie } from '../webSession';
+import { describeDevice, edgeLocation, notMeToken, openNotMeToken } from '../signinNotice';
+import { audit } from '../audit';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** Wrong tries allowed on one code. */
@@ -40,9 +42,32 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
     await db.insert(signInCodes).values({ email: normalized, codeHash: codeHash(normalized, code), attempts: 0, expiresAt })
       .onConflictDoUpdate({ target: signInCodes.email, set: { codeHash: codeHash(normalized, code), attempts: 0, expiresAt } });
-    await services.sendCode(normalized, code);
+    await services.sendCode(normalized, code, {
+      device: describeDevice(req.headers['user-agent']),
+      // Location headers are only believed when they came from our own edge (app.ts edgeOnly).
+      location: config.edgeSecret ? edgeLocation(req.headers) : null,
+      notMeUrl: `${config.publicWebUrl}/not-me?t=${notMeToken(config.codePepper, normalized)}`,
+    });
     // The response is the same whether or not an account exists.
     return config.devLogin ? { sent: true, devCode: code } : { sent: true };
+  });
+
+  // "This wasn't me", from the sign-in code email (SECURITY.md §4.1): the code is
+  // cancelled and every session on the account ends. The link only reaches the inbox
+  // owner; the website asks them to confirm, so a mail scanner opening it does nothing.
+  app.post('/auth/not-me', async (req) => {
+    const { token } = parse(z.object({ token: z.string().min(20).max(600) }), req.body);
+    await enforce(db, `not-me:ip:${req.ip}`, 20, HOUR);
+    const email = openNotMeToken(config.codePepper, token);
+    if (!email) throw new HttpError(400, 'link_expired', 'This link has expired or isn’t complete. Sign in and use Sign out everywhere in your account settings.');
+    await db.delete(signInCodes).where(eq(signInCodes.email, email));
+    const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    if (user) {
+      await revokeAllSessions(ctx, user.id, 'not_me');
+      await audit(db, { actorType: 'user', actorId: user.id, action: 'auth.not_me', subjectType: 'user', subjectId: user.id });
+    }
+    // The same answer whether or not an account exists.
+    return { ok: true };
   });
 
   app.post('/auth/verify', async (req, reply) => {

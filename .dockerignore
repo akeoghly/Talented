@@ -1,0 +1,16 @@
+# Only what the images need goes into the build context.
+**/node_modules
+**/.next
+**/.expo
+**/dist
+**/.data
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+.github
+docs
+infra
+*.whl
+apps/mobile/assets

@@ -1,0 +1,186 @@
+# Deploys (ROADMAP B2): every push to main goes to staging; production waits for
+# your approval on the "production" GitHub environment, then gets the exact images
+# staging ran. Database migrations run as their own step before the new version.
+#
+# Credentials: keyless Google Cloud access through Workload Identity Federation
+# (infra/modules/environment/iam.tf), limited to this repository, the job's GitHub
+# environment and main. The only stored secret is a Pages-upload-only Cloudflare token.
+# Setup: docs/RUNBOOK.md steps 5 and 7. Actions are pinned to commit SHAs.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel one halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: 4.176.0
+
+jobs:
+  build:
+    name: Build images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      api: ${{ steps.images.outputs.api }}
+      web: ${{ steps.images.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+      - name: Log in to Artifact Registry
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev
+        run: echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGISTRY"
+      - name: Build and push
+        id: images
+        env:
+          REPO: ${{ vars.IMAGE_REPO }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for app in api web; do
+            ref="$REPO/$app:$SHA"
+            # Tags can't be overwritten: a re-run reuses the image this commit already built.
+            if ! digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"'); then
+              docker buildx build --file "apps/$app/Dockerfile" --tag "$ref" --push --metadata-file "$app.json" .
+              digest=$(jq -r '."containerimage.digest"' "$app.json")
+            fi
+            echo "$app=$REPO/$app@$digest" >> "$GITHUB_OUTPUT"
+          done
+
+  staging:
+    name: Staging
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: staging
+      url: ${{ vars.WEB_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Migrate, deploy, smoke test
+        env:
+          API_IMAGE: ${{ needs.build.outputs.api }}
+          WEB_IMAGE: ${{ needs.build.outputs.web }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          REGION: ${{ vars.GCP_REGION }}
+          API_URL: ${{ vars.API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: ./.github/scripts/roll-out.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Mobile web app to Cloudflare Pages
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @talented/mobile export:web
+          npx --yes "wrangler@$WRANGLER_VERSION" pages deploy apps/mobile/dist --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
+
+  production:
+    name: Production
+    needs: [build, staging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Waits for your approval (required reviewers on the GitHub environment).
+    environment:
+      name: production
+      url: ${{ vars.WEB_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+          token_format: access_token
+          access_token_lifetime: 1800s
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Copy the images staging ran
+        id: images
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev
+          REPO: ${{ vars.IMAGE_REPO }}
+          SHA: ${{ github.sha }}
+          STAGING_API: ${{ needs.build.outputs.api }}
+          STAGING_WEB: ${{ needs.build.outputs.web }}
+        run: |
+          set -euo pipefail
+          echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGISTRY"
+          for app in api web; do
+            src=$([ "$app" = api ] && echo "$STAGING_API" || echo "$STAGING_WEB")
+            digest="${src##*@}"
+            if ! docker buildx imagetools inspect "$REPO/$app@$digest" >/dev/null 2>&1; then
+              docker buildx imagetools create --tag "$REPO/$app:$SHA" "$src"
+            fi
+            echo "$app=$REPO/$app@$digest" >> "$GITHUB_OUTPUT"
+          done
+      - name: Migrate, deploy, smoke test
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api }}
+          WEB_IMAGE: ${{ steps.images.outputs.web }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          REGION: ${{ vars.GCP_REGION }}
+          API_URL: ${{ vars.API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: ./.github/scripts/roll-out.sh
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Mobile web app to Cloudflare Pages
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @talented/mobile export:web
+          npx --yes "wrangler@$WRANGLER_VERSION" pages deploy apps/mobile/dist --project-name "$PAGES_PROJECT" --branch main --commit-hash "$GITHUB_SHA"

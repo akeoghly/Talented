@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (ignored by git) and fill in. Secrets and your own email
+# address go in environment variables instead (TF_VAR_...), see docs/RUNBOOK.md.
+staging_project_id    = "talented-staging-XXXX"
+production_project_id = "talented-prod-XXXX"
+cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+cloudflare_zone_id    = "0123456789abcdef0123456789abcdef"
+github_repository_id  = "123456789"
+# neon_org_id         = "org-..."
+# resend_dkim_public_key = "p=MIGfMA0..."
+# edge_enabled        = { staging = true, production = true }
+# push_enabled        = { staging = true, production = true }
+# dmarc_policy        = "reject"

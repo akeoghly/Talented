@@ -35,6 +35,7 @@ const CASES: Case[] = [
   // Sign-in endpoints take no access token; invalid bodies show they are reachable.
   { method: 'POST', route: '/auth/code', body: {}, allow: EVERYONE },
   { method: 'POST', route: '/auth/verify', body: {}, allow: EVERYONE },
+  { method: 'POST', route: '/auth/not-me', body: {}, allow: EVERYONE, why: 'Holds a sealed link from the code email; no account needed' },
   { method: 'POST', route: '/auth/demo', body: {}, allow: EVERYONE },
   { method: 'POST', route: '/auth/refresh', body: {}, allow: EVERYONE },
 

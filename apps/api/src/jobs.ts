@@ -3,6 +3,7 @@
  *   APP_ENV=production tsx src/jobs.ts purge-accounts
  * The API server also runs them hourly while it's up, so nothing depends on one trigger.
  */
+import './secretsFile';
 import { loadConfig } from './config';
 import { connect, type Db } from './db';
 import { createMediaStore, type MediaStore } from './media';
@@ -23,7 +24,7 @@ export async function runAll(db: Db, media: MediaStore) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const name = process.argv[2];
   const config = loadConfig();
-  const { db, close } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls });
+  const { db, close } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls, migrate: config.migrateOnStart });
   const media = createMediaStore(config);
   const result = name === 'all' ? await runAll(db, media) : (name && Object.hasOwn(JOBS, name) ? await JOBS[name]!(db, media) : undefined);
   if (result === undefined && name !== 'all') {

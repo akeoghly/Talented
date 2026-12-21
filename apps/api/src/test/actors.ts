@@ -6,7 +6,7 @@ import { loadConfig } from '../config';
 import type { DbHandle } from '../db';
 import { testDb } from './db';
 import { seedIfEmpty } from '../db/seed';
-import type { Services } from '../services';
+import type { CodeRequestInfo, Services } from '../services';
 
 /** The kinds of account the access matrix checks every route against. */
 export const ACTORS = ['anon', 'talent', 'freelancer', 'agency', 'company', 'otherCompany', 'pendingOrg', 'suspended'] as const;
@@ -25,6 +25,8 @@ const EMAIL: Record<Exclude<Actor, 'anon'>, string> = {
 export interface Harness {
   /** Sign-in codes sent, keyed by email (admin codes as admin:<email>). */
   codes: Map<string, string>;
+  /** What each sign-in code email said about the request. */
+  codeInfo: Map<string, CodeRequestInfo>;
   app: FastifyInstance;
   media: MediaStore;
   handle: DbHandle;
@@ -38,9 +40,10 @@ export async function harness(): Promise<Harness> {
   const handle = await testDb();
   await seedIfEmpty(handle.db);
   const codes = new Map<string, string>();
+  const codeInfo = new Map<string, CodeRequestInfo>();
   const services: Services = {
     async notify() {},
-    async sendCode(email, code) { codes.set(email, code); },
+    async sendCode(email, code, info) { codes.set(email, code); if (info) codeInfo.set(email, info); },
     async sendLockout() {},
     async sendAdminCode(email, code) { codes.set(`admin:${email}`, code); },
     async acraLookup(uen) { return uen === '202412345A' ? { found: true, entityName: 'TEST CO PTE. LTD.', entityStatus: 'Live Company' } : { found: false }; },
@@ -63,7 +66,7 @@ export async function harness(): Promise<Harness> {
   for (const [actor, email] of Object.entries(EMAIL)) tokens.set(actor as Actor, await signIn(email));
   await handle.db.execute(sql`update users set status = 'suspended' where email = ${EMAIL.suspended}`);
   return {
-    app, handle, routes, codes, media,
+    app, handle, routes, codes, codeInfo, media,
     token: (a) => tokens.get(a),
     freshToken: async (a) => {
       if (a === 'anon' || a === 'suspended') return tokens.get(a);

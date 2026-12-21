@@ -1,3 +1,4 @@
+import './secretsFile';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { connect } from './db';
@@ -6,7 +7,7 @@ import { runAll } from './jobs';
 import { createMediaStore } from './media';
 
 const config = loadConfig();
-const { db } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls });
+const { db } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls, migrate: config.migrateOnStart });
 if (config.seedDemo && (await seedIfEmpty(db))) console.log('Loaded the demo data.');
 const media = createMediaStore(config);
 const app = await buildApp({ db, config, media, logger: true });

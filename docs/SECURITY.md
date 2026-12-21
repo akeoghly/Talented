@@ -112,7 +112,12 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - At most 20 code requests per IP per hour.
   - At most 20 failed verifications per email per 24 hours, after which the email is locked for 1 hour and the owner is told by email.
 - The same response is returned whether or not the email exists (already true).
-- The code email shows the code and the device and approximate location that asked for it. It says "Talented will never ask you for this code" and links to "This wasn't me", which ends all sessions.
+- The code email shows the code and the device and approximate location that asked for it. It says "Talented will never ask you for this code" and links to "This wasn't me", which ends all sessions. **Built in B3:**
+  - The device comes from the User-Agent. It's only displayed.
+  - The location comes from Cloudflare's visitor location headers, used only when the request carries the edge secret.
+  - The link holds a sealed token (AES-256-GCM, 7 days).
+  - The website asks for confirmation before acting, so a mail scanner opening the link does nothing.
+  - Confirming cancels the code, ends every session and writes an audit entry.
 - Turnstile or hCaptcha on the web sign-in form only after repeated requests from the same IP. Never on the native apps.
 
 **Sessions**
@@ -223,10 +228,16 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 - **Infrastructure as code:** Terraform for Google Cloud, Neon and Cloudflare, reviewed in pull requests and applied from CI.
 - **Environments:** separate staging and production projects, each with its own database, bucket and secrets.
 - **API and website:** Google Cloud Run in `asia-southeast1`. Each service runs as its own service account with only the permissions it needs, as a non-root user, with no SSH access. Minimum instances is 0 to stay free (a short cold start is the trade-off).
-- **Database:** Neon Postgres in Singapore, TLS required, used through a pooled connection string. Separate roles for the app (no DDL) and migrations.
+- **Database:** Neon Postgres in Singapore, TLS required, used through a pooled connection string. Separate roles for the app (no DDL) and migrations. **Built in B1–B2:**
+  - Migrations run as their own Cloud Run job before each deploy; the API never migrates on a server.
+  - The migration job then grants the app role rows only, with no UPDATE or DELETE on `audit_log`. A test on real Postgres checks this.
 - **Photos:** Cloudflare R2, private bucket, access through signed links only.
 - **Mobile web:** Cloudflare Pages with headers set in `_headers`.
-- **Edge protection:** Cloudflare's free DDoS protection and Turnstile; rate limits in the API regardless of the edge.
+- **Edge protection:** Cloudflare's free DDoS protection and Turnstile; rate limits in the API regardless of the edge. **Built in B1:**
+  - Cloudflare adds a secret header to every request it forwards to the API.
+  - With `EDGE_SECRET` set, the API refuses requests without it (403). Only `/health` stays open, for Cloud Run's probes.
+  - So nobody can call the origin directly to fake an X-Forwarded-For (to dodge per-IP limits) or location headers.
+  - Turnstile isn't wired in yet.
 - **Detection:** Google Cloud audit logs on, Security Command Center's free tier findings reviewed weekly, GitHub Dependabot alerts on.
 - **Budget alerts** at US$1 on Google Cloud and Cloudflare, so a free-tier overrun is noticed straight away.
 
@@ -263,7 +274,9 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 ### 4.10 Mobile apps
 
 - **No secrets in the app bundle.** Every `EXPO_PUBLIC_*` value is treated as public.
-- **Updates:** EAS Build for store binaries. EAS Update over-the-air updates are **code-signed**, so an update that isn't signed is rejected.
+- **Updates:** EAS Build for store binaries. EAS Update over-the-air updates are **code-signed**, so an update that isn't signed is rejected. **Decided in B4:**
+  - Expo offers code signing only on paid plans, so the apps take **no over-the-air updates at all** (`updates.enabled: false`, `expo-updates` not installed). No remote code reaches the apps outside a store build.
+  - Revisit with a paid plan, or a self-hosted update server with signing.
 - **Deep links:** verified links only (§4.9). Route parameters are checked with zod before use.
 - **Push notifications** never contain addresses, fees or message text from held messages. The lock-screen preview is limited to "New message from Northbay Films".
 - **Android:** `allowBackup: false` (F19), no clear-text traffic. **iOS:** App Transport Security stays at its default (no exceptions).
@@ -298,7 +311,11 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 
 ### 4.13 Secrets
 
-- Google Secret Manager for each environment. Cloudflare Pages and EAS hold only public configuration.
+- Google Secret Manager for each environment. Cloudflare Pages and EAS hold only public configuration. **Built in B1:**
+  - The API's secrets are one secret, mounted as a file (`SECRETS_FILE`) that the API loads at start. That keeps the project within Secret Manager's free 6 versions.
+  - The migration role's URL is a separate secret, readable only by the migration job's service account.
+  - Terraform generates the values. Its state bucket is private, versioned and readable only by the owner.
+  - GitHub holds one secret: a Cloudflare token that can only upload Pages deployments. Google Cloud access is keyless, limited to this repository id, the job's GitHub environment and `main`.
 - **Rotation:**
   - Database credentials every 90 days
   - JWT keys every 90 days with `kid` overlap

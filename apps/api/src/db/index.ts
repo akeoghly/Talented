@@ -16,6 +16,8 @@ const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url)
 export interface DbHandle {
   db: Db;
   close(): Promise<void>;
+  /** The raw postgres-js client (servers only), for the migration step's grants. */
+  sql?: postgres.Sql;
 }
 
 /**
@@ -23,18 +25,19 @@ export interface DbHandle {
  * Otherwise PGlite, Postgres compiled to WebAssembly, so local development and
  * tests need no database server. `dataDir` keeps PGlite data between runs.
  */
-export async function connect(opts: { url?: string; dataDir?: string; tls?: boolean } = {}): Promise<DbHandle> {
+export async function connect(opts: { url?: string; dataDir?: string; tls?: boolean; migrate?: boolean } = {}): Promise<DbHandle> {
+  const runMigrations = opts.migrate ?? true;
   if (opts.url) {
     // Staging and production always verify the server certificate (SECURITY.md F2).
     const client = postgres(opts.url, { max: 10, ssl: opts.tls ? 'verify-full' : false, onnotice: () => undefined });
     const db = drizzlePg(client, { schema });
-    await migratePg(db, { migrationsFolder });
-    return { db: db as unknown as Db, close: () => client.end() };
+    if (runMigrations) await migratePg(db, { migrationsFolder });
+    return { db: db as unknown as Db, close: () => client.end(), sql: client };
   }
   if (opts.dataDir) mkdirSync(opts.dataDir, { recursive: true });
   const client = new PGlite(opts.dataDir);
   const db = drizzlePglite(client, { schema });
-  await migratePglite(db, { migrationsFolder });
+  if (runMigrations) await migratePglite(db, { migrationsFolder });
   return { db: db as unknown as Db, close: () => client.close() };
 }
 

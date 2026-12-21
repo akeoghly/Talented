@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 /** Sent on every response (F15). The CSP itself is per request, in proxy.ts. */
@@ -12,10 +13,29 @@ const securityHeaders = [
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
 ];
 
+const privateLink = [
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'Cache-Control', value: 'private, no-store' },
+];
+
 const config: NextConfig = {
+  // A self-contained server for the container image (apps/web/Dockerfile).
+  output: 'standalone',
+  // The pnpm workspace root, so the standalone server includes @talented/core.
+  outputFileTracingRoot: path.resolve(process.cwd(), '../..'),
   // @talented/core ships TypeScript source.
   transpilePackages: ['@talented/core'],
   poweredByHeader: false,
+  // www.talented.sg answers too (infra/ maps it) and sends everyone to talented.sg.
+  async redirects() {
+    return [{
+      source: '/:path*',
+      has: [{ type: 'host', value: 'www\\.(?<apex>.+)' }],
+      destination: 'https://:apex/:path*',
+      permanent: true,
+    }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
@@ -23,12 +43,10 @@ const config: NextConfig = {
         // Package links carry their access token in the URL: never send it on to
         // other sites, never let search engines or caches keep it (F9).
         source: '/p/:token*',
-        headers: [
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-          { key: 'Cache-Control', value: 'private, no-store' },
-        ],
+        headers: privateLink,
       },
+      // The "This wasn't me" link from sign-in emails carries a sealed token too.
+      { source: '/not-me', headers: privateLink },
     ];
   },
 };

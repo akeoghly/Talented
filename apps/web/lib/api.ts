@@ -2,7 +2,8 @@ import type { UsageTerms } from '@talented/core';
 
 /** Server-side only: the API base URL and the mobile web app URL. */
 export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
-export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:8081';
+// Read at run time (not NEXT_PUBLIC_, which is fixed at build), so one image serves staging and production.
+export const APP_URL = process.env.APP_URL ?? 'http://localhost:8081';
 
 export interface PublicRole {
   id: string; name: string; description: string | null; ageMin: number; ageMax: number; fee: string; feeNote: string;

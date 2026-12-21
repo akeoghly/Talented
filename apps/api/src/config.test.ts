@@ -47,6 +47,13 @@ describe('configuration is secure by default (F1, F2)', () => {
     expect(loadConfig({ APP_ENV: 'local' }).media).toMatchObject({ driver: 'local', dir: '.data/media' });
   });
 
+  it('never migrates on a server: the deploy’s migration step does (B2)', () => {
+    expect(loadConfig(production).migrateOnStart).toBe(false);
+    expect(loadConfig({ ...production, APP_ENV: 'staging' }).migrateOnStart).toBe(false);
+    expect(loadConfig({ APP_ENV: 'local' }).migrateOnStart).toBe(true);
+    expect(loadConfig({ APP_ENV: 'test' }).migrateOnStart).toBe(true);
+  });
+
   for (const appEnv of ['staging', 'production']) {
     it(`refuses ${appEnv} without each required secret`, () => {
       const base = { ...production, APP_ENV: appEnv };

@@ -115,7 +115,12 @@ flowchart TD
 
 ## Phase B: Production on free tiers (24 Dec – 3 Jan)
 
-**Status (21 Dec):** B5–B10 are built and tested (179 API tests on PGlite and Postgres 16, 31 core tests), and F6, F11–F16 and F18 are fixed. Still to build: B1–B4 and B11–B14 (infrastructure, email, EAS, monitoring, backups, legal pages, brand).
+**Status (21 Dec):** B1–B10 are built and tested (190 API tests on PGlite and Postgres 16, 31 core tests, 5 mocked Terraform tests), and F6, F11–F16 and F18 are fixed. B1–B4 are written as code and checked here, but they need your accounts to apply: follow [RUNBOOK.md](RUNBOOK.md). Still to build: B11–B14 (monitoring, backups, legal pages, brand).
+
+**What changed from the plan in B1–B4:**
+- **No over-the-air app updates.** Expo signs them only on its paid plans, and SECURITY §4.10 requires signed updates. Fixes ship as store builds instead.
+- **Cloudflare in front of Cloud Run.** The API refuses any request that didn't come through Cloudflare (an edge secret), so client IPs and location headers can be trusted.
+- **Staging uses `staging-…` host names,** because Cloudflare's free certificate covers one level of sub-domain.
 
 ### B0. Accounts and registrations (you, starting this week)
 

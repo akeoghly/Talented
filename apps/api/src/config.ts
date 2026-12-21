@@ -40,6 +40,14 @@ export interface Config {
   corsOrigins: string[];
   /** Number of proxy hops to trust for the client IP (Cloudflare, Cloud Run). */
   trustProxy: number;
+  /**
+   * Set when the API sits behind our Cloudflare edge, which adds this secret to every
+   * request it forwards. Requests without it are refused, so nobody can reach the
+   * origin directly to fake their IP or Cloudflare's location headers.
+   */
+  edgeSecret?: string;
+  /** Servers never run migrations on start: a separate step does, with its own database role (B2). */
+  migrateOnStart: boolean;
   pushEnabled: boolean;
   email: { provider: 'log' } | { provider: 'resend'; apiKey: string; from: string };
   /** Emails allowed to sign in to the admin page (with an authenticator app too). */
@@ -164,6 +172,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const seedDemo = flag(env.SEED_DEMO) ?? !server;
   if (appEnv === 'production' && seedDemo) problems.push('SEED_DEMO can’t be turned on in production.');
 
+  const edgeSecret = env.EDGE_SECRET || undefined;
+  if (edgeSecret !== undefined && edgeSecret.length < 32) problems.push('EDGE_SECRET must be at least 32 random characters.');
+
   const trustProxy = Number(env.TRUST_PROXY ?? 0);
   if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) problems.push('TRUST_PROXY must be a number of proxy hops from 0 to 5.');
 
@@ -203,6 +214,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     publicWebUrl: env.PUBLIC_WEB_URL ?? (server ? 'https://talented.sg' : 'http://localhost:3000'),
     corsOrigins: server ? corsOrigins : corsOrigins.length ? corsOrigins : DEV_ORIGINS,
     trustProxy,
+    edgeSecret,
+    migrateOnStart: !server,
     pushEnabled: flag(env.PUSH_ENABLED) ?? false,
     email,
     adminEmails,
