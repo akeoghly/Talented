@@ -25,12 +25,12 @@ mock_provider "neon" {
       database_host_pooler = "ep-test-pooler.ap-southeast-1.aws.neon.tech"
       database_name        = "talented"
       database_user        = "talented_owner"
-      database_password    = "ownerpassword"
+      database_password    = "not-a-real-password" # gitleaks:allow (test mock)
       default_branch_id    = "br-test"
     }
   }
   mock_resource "neon_role" {
-    defaults = { password = "apppassword" }
+    defaults = { password = "not-a-real-password" } # gitleaks:allow (test mock)
   }
 }
 mock_provider "cloudflare" {

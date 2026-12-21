@@ -1,0 +1,4 @@
+# Findings reviewed and not secrets. Each line is a gitleaks fingerprint.
+# Fake passwords in the mocked Terraform test (infra/tests/plan.tftest.hcl), as first committed:
+4ca284bacdf4b8ffcd63a9423a97612cd66e191c:infra/tests/plan.tftest.hcl:hashicorp-tf-password:28
+4ca284bacdf4b8ffcd63a9423a97612cd66e191c:infra/tests/plan.tftest.hcl:hashicorp-tf-password:33
