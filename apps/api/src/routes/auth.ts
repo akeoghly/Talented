@@ -11,6 +11,7 @@ import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey }
 import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
 import { checkAcra } from './admin';
 import { newId, today } from '../ids';
+import { clearSessionCookie, deliverSession, isWebClient, refreshCookie } from '../webSession';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** Wrong tries allowed on one code. */
@@ -43,7 +44,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     return config.devLogin ? { sent: true, devCode: code } : { sent: true };
   });
 
-  app.post('/auth/verify', async (req) => {
+  app.post('/auth/verify', async (req, reply) => {
     const { email, code, deviceLabel } = parse(verifyCodeSchema.extend({ deviceLabel: z.string().trim().max(60).optional() }), req.body);
     const normalized = email.toLowerCase();
     await enforce(db, `verify:ip:${req.ip}`, 60, HOUR);
@@ -72,33 +73,46 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       [user] = await db.insert(users).values({ id: newId('u'), email: normalized, roles: [] }).returning();
     }
     if (user!.status !== 'active') throw new HttpError(403, 'account_unavailable', 'This account isn’t available. Contact support@talented.sg.');
-    return { ...(await startSession(ctx, user!.id, deviceLabel)), isNew: user!.roles.length === 0 };
+    return deliverSession(config, req, reply, { ...(await startSession(ctx, user!.id, deviceLabel)), isNew: user!.roles.length === 0 });
   });
 
   // Development only: one tap into a demo account for each role.
-  app.post('/auth/demo', async (req) => {
+  app.post('/auth/demo', async (req, reply) => {
     if (!config.devLogin) throw notFound('Demo sign-in');
     const { role } = parse(z.object({ role: z.enum(['talent', 'agency', 'company']) }), req.body);
     const [user] = await db.select().from(users).where(eq(users.email, DEMO_ACCOUNTS[role]));
     if (!user) throw notFound('The demo account');
-    return { ...(await startSession(ctx, user.id, 'Demo')), isNew: false };
+    return deliverSession(config, req, reply, { ...(await startSession(ctx, user.id, 'Demo')), isNew: false });
   });
 
-  app.post('/auth/refresh', async (req) => {
+  app.post('/auth/refresh', async (req, reply) => {
     await enforce(db, `refresh:ip:${req.ip}`, 120, HOUR);
-    const { refreshToken } = parse(z.object({ refreshToken: z.string().min(20).max(100) }), req.body);
-    return refreshSession(ctx, refreshToken);
+    const token = z.string().min(20).max(100);
+    // Web clients send the token in the cookie (F6); native apps in the body.
+    const web = isWebClient(req);
+    const presented = web ? refreshCookie(req) : undefined;
+    if (web && !presented) throw new HttpError(401, 'session_ended', 'Please sign in again.');
+    const { refreshToken } = web ? { refreshToken: parse(token, presented) } : parse(z.object({ refreshToken: token }), req.body);
+    try {
+      return deliverSession(config, req, reply, await refreshSession(ctx, refreshToken));
+    } catch (e) {
+      // Clear the cookie only when the session is over, not when another tab won a race.
+      if (web && e instanceof HttpError && e.status === 401) clearSessionCookie(config, reply);
+      throw e;
+    }
   });
 
-  app.post('/auth/sign-out', async (req) => {
+  app.post('/auth/sign-out', async (req, reply) => {
     await currentUser(ctx, req);
     await revokeSession(ctx, req.authUser!.sid, 'signed_out');
+    if (isWebClient(req)) clearSessionCookie(config, reply);
     return { ok: true };
   });
 
-  app.post('/auth/sign-out-all', async (req) => {
+  app.post('/auth/sign-out-all', async (req, reply) => {
     const user = await currentUser(ctx, req);
     await revokeAllSessions(ctx, user.id, 'signed_out_everywhere');
+    if (isWebClient(req)) clearSessionCookie(config, reply);
     return { ok: true };
   });
 
@@ -134,7 +148,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const input = parse(orgSignUpSchema.extend({ yourName: z.string().trim().min(2).max(80) }), req.body);
     if (user.orgId) throw conflict('You already belong to an organisation.');
     const uen = input.uen.trim().toUpperCase();
-    const [existing] = await db.select().from(orgs).where(eq(orgs.uen, uen));
+    // Only a verified organisation holds a UEN (F11): a pending sign-up doesn't block the real company.
+    const [existing] = await db.select().from(orgs).where(and(eq(orgs.uen, uen), eq(orgs.verification, 'verified')));
     if (existing) throw conflict('An organisation with this UEN is already on Talented. Ask its admin to invite you.', 'uen_taken');
     const id = newId('org');
     await db.transaction(async (tx) => {

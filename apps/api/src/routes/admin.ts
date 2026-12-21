@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { namesMatch } from '../acra';
 import { audit } from '../audit';
@@ -165,9 +165,13 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       .orderBy(desc(orgs.createdAt)).limit(200);
     const ids = rows.map((r) => r.o.id);
     const members = ids.length ? await db.select({ orgId: users.orgId, name: users.name, email: users.email }).from(users).where(inArray(users.orgId, ids)) : [];
+    // Other sign-ups with the same UEN: two claims to one company need a closer look (F11).
+    const uens = [...new Set(rows.map((r) => r.o.uen))];
+    const claims = uens.length ? await db.select({ id: orgs.id, uen: orgs.uen, name: orgs.name, verification: orgs.verification }).from(orgs).where(inArray(orgs.uen, uens)) : [];
     return rows.map(({ o, a }) => ({
       id: o.id, kind: o.kind, name: o.name, uen: o.uen, verification: o.verification, suspended: !!o.suspendedAt, createdAt: iso(o.createdAt),
       members: members.filter((m) => m.orgId === o.id).map((m) => ({ name: m.name, email: m.email })),
+      sameUen: claims.filter((c) => c.uen === o.uen && c.id !== o.id).map((c) => ({ id: c.id, name: c.name, verification: c.verification })),
       acra: a ? { checkedAt: iso(a.checkedAt), found: a.found, entityName: a.entityName, entityStatus: a.entityStatus, nameMatches: a.nameMatches, error: a.error } : null,
     }));
   });
@@ -186,6 +190,9 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const admin = await requireAdmin(ctx, req);
     const org = await loadOrg(req);
     const { note } = parse(decision, req.body ?? {});
+    const [holder] = await db.select({ id: orgs.id, name: orgs.name }).from(orgs)
+      .where(and(eq(orgs.uen, org.uen), eq(orgs.verification, 'verified'), ne(orgs.id, org.id)));
+    if (holder) throw new HttpError(409, 'uen_verified_elsewhere', `${holder.name} is already verified with UEN ${org.uen}. Reject or suspend one of them first.`);
     await db.update(orgs).set({ verification: 'verified' }).where(eq(orgs.id, org.id));
     await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.verified', subjectType: 'org', subjectId: org.id, detail: { uen: org.uen, note: note ?? null } });
     await services.notify(await memberIds(org.id), { title: `${org.name} is verified`, body: 'You can now post castings and message talent.', link: '/' });

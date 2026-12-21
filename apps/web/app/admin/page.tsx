@@ -6,6 +6,7 @@ interface Overview { admin: string; pendingOrgs: number; openReports: number; he
 interface AdminOrg {
   id: string; kind: string; name: string; uen: string; verification: string; suspended: boolean; createdAt: string;
   members: Array<{ name: string; email: string }>;
+  sameUen: Array<{ id: string; name: string; verification: string }>;
   acra: null | { checkedAt: string; found: boolean | null; entityName: string | null; entityStatus: string | null; nameMatches: boolean | null; error: string | null };
 }
 interface AdminReport { id: string; reason: string; note: string | null; createdAt: string; reporter: string; subject: { type: string; id: string; label: string; text?: string; userId?: string; orgId?: string } }
@@ -82,6 +83,11 @@ async function Orgs({ status = 'pending' }: { status?: string }) {
                 </span>
               ) : <span className="adm-pill warn">UEN not found in ACRA data</span>}
           </div>
+          {org.sameUen.length ? (
+            <p className="adm-msg err">
+              Same UEN as {org.sameUen.map((c) => `${c.name} (${c.verification})`).join(', ')}. Only one can be verified: check which is really the company.
+            </p>
+          ) : null}
           <p className="adm-muted">Before verifying: check the person works there (company website or LinkedIn, an email on the company’s domain), and that the UEN is live.</p>
           <div className="adm-row">
             <Act tab="orgs" status={status} action="org.acra" id={org.id} label="Run ACRA check" />

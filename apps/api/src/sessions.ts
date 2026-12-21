@@ -61,8 +61,12 @@ export async function refreshSession(ctx: Ctx, presented: string): Promise<Token
     .returning({ tokenHash: refreshTokens.tokenHash });
   if (claimed.length === 0) {
     const usedAt = token.usedAt ? new Date(token.usedAt).getTime() : Date.now();
-    if (Date.now() - usedAt > REUSE_GRACE_MS) await revokeSession(ctx, session.id, 'refresh_token_reuse');
-    throw signInAgain();
+    if (Date.now() - usedAt > REUSE_GRACE_MS) {
+      await revokeSession(ctx, session.id, 'refresh_token_reuse');
+      throw signInAgain();
+    }
+    // Lost a race with another tab or a retry: not signed out, try again with the newer token.
+    throw new HttpError(409, 'refresh_raced', 'Another refresh just happened. Try again.');
   }
 
   const now = Date.now();

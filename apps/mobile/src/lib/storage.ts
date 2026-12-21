@@ -4,7 +4,8 @@ import * as SecureStore from 'expo-secure-store';
 /**
  * Keychain / Keystore on devices; localStorage on web, where SecureStore isn't available.
  * On devices, items are readable only while the phone is unlocked and never leave it
- * in backups or device transfers. (The web app moves to an httpOnly cookie in Phase B, F6.)
+ * in backups or device transfers. On web nothing secret is stored here: the refresh
+ * token is in an HttpOnly cookie set by the API (F6).
  */
 const secure: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 

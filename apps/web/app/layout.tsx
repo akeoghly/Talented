@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Bricolage_Grotesque, Instrument_Sans } from 'next/font/google';
 import './globals.css';
 
@@ -10,7 +11,10 @@ export const metadata: Metadata = {
   description: 'Paid castings with the fee, dates and usage up front. Every poster verified. Agencies keep their talent. Talent never pay.',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page renders per request, so each gets its own CSP nonce (proxy.ts, F15).
+  // API data is still cached for 60 seconds by fetch.
+  await connection();
   return (
     <html lang="en-SG" className={`${heading.variable} ${body.variable}`}>
       <body>{children}</body>

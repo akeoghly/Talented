@@ -77,6 +77,29 @@ describe('admin moderation', () => {
     expect((await h.app.inject({ method: 'POST', url: '/castings', headers: auth, payload: {} })).statusCode).toBe(400); // past the gate, now just validation
   });
 
+  it('lets two sign-ups claim one UEN, but only one can be verified (F11)', async () => {
+    const signUp = async (email: string, name: string) => {
+      const from = `198.51.100.${(ip++ % 50) + 150}`;
+      await h.app.inject({ method: 'POST', url: '/auth/code', payload: { email }, remoteAddress: from });
+      const t = (await h.app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: h.codes.get(email) }, remoteAddress: from })).json().accessToken;
+      return h.app.inject({ method: 'POST', url: '/orgs', headers: { authorization: `Bearer ${t}` }, payload: { kind: 'company', name, uen: '201999999Z', yourName: 'Someone' } });
+    };
+    const squatter = await signUp('first@squat.example', 'Real Brand Pte Ltd');
+    const real = await signUp('ops@realbrand.example', 'Real Brand Pte Ltd');
+    expect(squatter.statusCode).toBe(200);
+    expect(real.statusCode).toBe(200); // a pending claim doesn't block the real company
+
+    const list = (await send('GET', '/admin/orgs', { token })).json() as Array<{ id: string; sameUen: Array<{ id: string }> }>;
+    expect(list.find((o) => o.id === real.json().id)!.sameUen.map((c) => c.id)).toEqual([squatter.json().id]);
+
+    expect((await send('POST', `/admin/orgs/${real.json().id}/verify`, { token, body: {} })).statusCode).toBe(200);
+    const second = await send('POST', `/admin/orgs/${squatter.json().id}/verify`, { token, body: {} });
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error).toBe('uen_verified_elsewhere');
+    // Once verified, the UEN is taken for new sign-ups.
+    expect((await signUp('late@realbrand.example', 'Real Brand')).json().error).toBe('uen_taken');
+  });
+
   it('resolves reports and reviews held messages', async () => {
     await h.app.inject({ method: 'POST', url: '/reports', headers: { authorization: `Bearer ${h.token('talent')}` }, payload: { subjectType: 'message', subjectId: 'm9', reason: 'asks_for_money' } });
     const open = (await send('GET', '/admin/reports', { token })).json() as Array<{ id: string; subject: { text?: string } }>;

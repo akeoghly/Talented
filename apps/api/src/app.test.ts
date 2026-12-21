@@ -210,6 +210,81 @@ async function clearCodeLimits(email: string) {
   void email;
 }
 
+describe('web sessions (F6)', () => {
+  const web = { 'x-talented-client': 'web' };
+  const cookieOf = (setCookie: string | string[] | undefined) => String(Array.isArray(setCookie) ? setCookie[0] : setCookie ?? '');
+  const valueOf = (c: string) => c.split(';')[0]!.split('=').slice(1).join('=');
+  async function webSignIn(email: string) {
+    const ip = freshIp();
+    await post('/auth/code', { email }, ip);
+    return app.inject({ method: 'POST', url: '/auth/verify', payload: { email, code: codes.get(email) }, headers: web, remoteAddress: ip });
+  }
+
+  it('keeps the refresh token out of the body, in an HttpOnly SameSite=Strict cookie for /auth/refresh only', async () => {
+    const res = await webSignIn('webby@example.com');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().refreshToken).toBeUndefined();
+    expect(res.json().accessToken).toBeTruthy();
+    const c = cookieOf(res.headers['set-cookie']);
+    expect(c).toMatch(/^talented_rt=[\w-]{40,};/);
+    expect(c).toContain('HttpOnly');
+    expect(c).toContain('SameSite=Strict');
+    expect(c).toContain('Path=/auth/refresh');
+  });
+
+  it('refreshes from the cookie, rotates it, and refuses the old one', async () => {
+    const first = cookieOf((await webSignIn('webrotate@example.com')).headers['set-cookie']);
+    const r = await app.inject({ method: 'POST', url: '/auth/refresh', headers: { ...web, cookie: `other=1; talented_rt=${valueOf(first)}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().refreshToken).toBeUndefined();
+    const second = cookieOf(r.headers['set-cookie']);
+    expect(valueOf(second)).not.toBe(valueOf(first));
+    expect((await call(r.json().accessToken, 'GET', '/me')).statusCode).toBe(200);
+    // Straight away, that's another tab racing: refused, but the newer cookie is left alone.
+    const raced = await app.inject({ method: 'POST', url: '/auth/refresh', headers: { ...web, cookie: `talented_rt=${valueOf(first)}` } });
+    expect(raced.statusCode).toBe(409);
+    expect(raced.headers['set-cookie']).toBeUndefined();
+    // Later, it's a copied token: the session ends and the cookie is cleared.
+    await handle.db.execute(sql`update refresh_tokens set used_at = now() - interval '1 minute' where used_at is not null`);
+    const again = await app.inject({ method: 'POST', url: '/auth/refresh', headers: { ...web, cookie: `talented_rt=${valueOf(first)}` } });
+    expect(again.statusCode).toBe(401);
+    expect(cookieOf(again.headers['set-cookie'])).toContain('Max-Age=0');
+  });
+
+  it('answers 401 when a web client has no cookie, and ignores a body token from a web client', async () => {
+    const res = await app.inject({ method: 'POST', url: '/auth/refresh', headers: web, payload: { refreshToken: 'x'.repeat(43) } });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('clears the cookie on sign-out', async () => {
+    const s = await webSignIn('webleaver@example.com');
+    const out = await app.inject({ method: 'POST', url: '/auth/sign-out', headers: { ...web, authorization: `Bearer ${s.json().accessToken}` } });
+    expect(out.statusCode).toBe(200);
+    expect(cookieOf(out.headers['set-cookie'])).toMatch(/^talented_rt=;.*Max-Age=0/);
+    const c = cookieOf(s.headers['set-cookie']);
+    expect((await app.inject({ method: 'POST', url: '/auth/refresh', headers: { ...web, cookie: `talented_rt=${valueOf(c)}` } })).statusCode).toBe(401);
+  });
+
+  it('lets only our origins send credentials and the web-client header', async () => {
+    const pre = (origin: string) => app.inject({ method: 'OPTIONS', url: '/auth/refresh', headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': 'x-talented-client' } });
+    const ours = await pre('http://localhost:8081');
+    expect(ours.headers['access-control-allow-origin']).toBe('http://localhost:8081');
+    expect(ours.headers['access-control-allow-credentials']).toBe('true');
+    expect(String(ours.headers['access-control-allow-headers'])).toContain('x-talented-client');
+    const theirs = await pre('https://evil.example');
+    expect(theirs.headers['access-control-allow-origin']).toBeUndefined();
+    expect(theirs.headers['access-control-allow-credentials']).toBeUndefined();
+  });
+
+  it('still gives native apps the refresh token in the body', async () => {
+    const ip = freshIp();
+    await post('/auth/code', { email: 'native@example.com' }, ip);
+    const res = await post('/auth/verify', { email: 'native@example.com', code: codes.get('native@example.com') }, ip);
+    expect(res.json().refreshToken).toBeTruthy();
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+});
+
 describe('castings and applications', () => {
   it('shows talent what they can do on each role', async () => {
     const t = await token('talent');
@@ -382,6 +457,15 @@ describe('browser and logging hygiene (F8, F9)', () => {
     expect((await pre('http://localhost:8081')).headers['access-control-allow-origin']).toBe('http://localhost:8081');
     expect((await pre('https://evil.example')).headers['access-control-allow-origin']).toBeUndefined();
     expect((await app.inject({ method: 'GET', url: '/health' })).statusCode).toBe(200);
+  });
+
+  it('sends security headers, and keeps signed-in responses out of shared caches (F15)', async () => {
+    const open = await app.inject({ method: 'GET', url: '/health' });
+    expect(open.headers['x-content-type-options']).toBe('nosniff');
+    expect(open.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+    expect(open.headers['cache-control']).toBeUndefined();
+    const mine = await call(await token('talent'), 'GET', '/me');
+    expect(mine.headers['cache-control']).toBe('private, no-store');
   });
 
   it('never logs package tokens, query strings or credentials', async () => {

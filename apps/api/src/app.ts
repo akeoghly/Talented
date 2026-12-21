@@ -1,5 +1,5 @@
 import cors from '@fastify/cors';
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import type { Db } from './db';
@@ -43,6 +43,19 @@ export function corsOrigin(allowed: string[]) {
   return (origin: string | undefined, cb: (err: Error | null, allow: boolean) => void) => cb(null, !origin || set.has(origin));
 }
 
+/** The API serves only JSON: nothing in it should render, frame or be cached by shared caches (F15). */
+function securityHeaders(app: FastifyInstance, config: Config) {
+  const server = config.appEnv === 'staging' || config.appEnv === 'production';
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'no-referrer');
+    if (server) reply.header('strict-transport-security', 'max-age=63072000; includeSubDomains');
+    if (req.headers.authorization && !reply.hasHeader('cache-control')) reply.header('cache-control', 'private, no-store');
+  });
+}
+
 export async function buildApp(opts: { db: Db; config: Config; services?: Services; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
   const hops = opts.config.trustProxy;
   const app = Fastify({
@@ -51,8 +64,13 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
     trustProxy: hops > 0 ? (_addr: string, hop: number) => hop < hops : false,
   });
   if (opts.onRoute) app.addHook('onRoute', opts.onRoute);
-  await app.register(cors, { origin: corsOrigin(opts.config.corsOrigins), methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 });
+  await app.register(cors, { origin: corsOrigin(opts.config.corsOrigins), methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600,
+    // The web app's refresh cookie (F6). Safe because origin is an allowlist, never a reflection.
+    credentials: true,
+    allowedHeaders: ['authorization', 'content-type', 'x-talented-client'],
+  });
   perIpLimit(app);
+  securityHeaders(app, opts.config);
   const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log) };
   app.setErrorHandler((err, _req, reply) => sendError(err, reply));
   app.get('/health', async () => ({ ok: true }));

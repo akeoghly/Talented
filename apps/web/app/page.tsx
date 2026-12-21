@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { APP_URL, CATEGORY, closesIn, get, shortDate, type PublicCasting } from '@/lib/api';
 import { Footer, Nav } from './chrome';
 
-export const revalidate = 60;
-
 export default async function Home() {
   const res = await get<PublicCasting[]>('/public/castings');
   const castings = res.ok ? res.data.slice(0, 5) : [];

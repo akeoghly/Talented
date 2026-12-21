@@ -43,6 +43,13 @@
       "when": 1797817591990,
       "tag": "0005_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797818627796,
+      "tag": "0006_uen_claims",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import type { ApplicationEvent, CallbackInvite, Category, PackageVisibility, Role, UsageTerms, WorkType } from '@talented/core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
@@ -13,7 +14,12 @@ export const orgs = pgTable('orgs', {
   /** Kill switch: a suspended organisation can't act, and its members' sessions end. */
   suspendedAt: ts('suspended_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
-}, (t) => [uniqueIndex('orgs_uen_idx').on(t.uen)]);
+}, (t) => [
+  // Only a verified organisation holds its UEN, so signing up first can't squat a
+  // real company's UEN (F11). Competing sign-ups wait side by side for review.
+  uniqueIndex('orgs_uen_verified_idx').on(t.uen).where(sql`verification = 'verified'`),
+  index('orgs_uen_idx').on(t.uen),
+]);
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
