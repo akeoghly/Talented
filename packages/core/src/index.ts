@@ -5,3 +5,4 @@ export * from './schemas';
 export * from './tokens';
 export * from './seed';
 export * from './legal';
+export * from './scrub';

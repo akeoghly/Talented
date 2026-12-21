@@ -415,6 +415,8 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 | Organisation verification evidence | `org_verifications`, private R2 | You (DPO and verifier) | The organisation's life plus 2 years | Manual review |
 | Audit log | `audit_log` | You | 2 years | Partition drop |
 | Application logs | Google Cloud Logging | You and Claude in sessions | 30 days | Log retention setting |
+| Error reports | Sentry (EU, Germany), scrubbed by `packages/core/src/scrub.ts` | You | 30 days | Sentry's retention |
+| Encrypted database backups | Private R2 bucket, encrypted with age before upload | You (the private key is only in your password manager) | 30 days | Bucket lifecycle rule |
 | Billing records (later) | Stripe; `subscriptions` | Organisation owners and admins | As tax law requires (confirm, likely 5 years) | Manual |
 
 The retention periods are proposals. They go into the privacy notice in Phase B; have a lawyer confirm them once there's revenue.

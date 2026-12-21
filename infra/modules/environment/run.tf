@@ -5,7 +5,7 @@
 locals {
   cors_origins = join(",", [for h in [var.hosts.web, var.hosts.app, var.hosts.admin] : "https://${h}"])
 
-  api_env = {
+  api_env = merge({
     APP_ENV        = var.env
     CORS_ORIGINS   = local.cors_origins
     PUBLIC_WEB_URL = "https://${var.hosts.web}"
@@ -19,7 +19,7 @@ locals {
     R2_ACCOUNT_ID     = var.cloudflare_account_id
     R2_BUCKET         = cloudflare_r2_bucket.photos.name
     SECRETS_FILE      = "/secrets/api.env"
-  }
+  }, var.sentry_dsn == null ? {} : { SENTRY_DSN = var.sentry_dsn })
 }
 
 resource "google_cloud_run_v2_service" "api" {
@@ -130,6 +130,17 @@ resource "google_cloud_run_v2_service" "web" {
       env {
         name  = "MEDIA_ORIGIN"
         value = local.media_origin
+      }
+      env {
+        name  = "APP_ENV"
+        value = var.env
+      }
+      dynamic "env" {
+        for_each = var.sentry_dsn == null ? [] : [var.sentry_dsn]
+        content {
+          name  = "SENTRY_DSN"
+          value = env.value
+        }
       }
     }
   }

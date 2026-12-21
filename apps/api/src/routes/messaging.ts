@@ -9,6 +9,7 @@ import { forbidden, HttpError, notFound, parse } from '../http';
 import { assertCanReachOthers, blockedAmong } from '../policy';
 import { enforce, HOUR } from '../ratelimit';
 import { iso, newId, nowIso } from '../ids';
+import { countSpike } from '../monitoring';
 
 export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, services } = ctx;
@@ -111,6 +112,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const screen = screenMessage(body);
     const msgId = newId('m');
     await db.insert(messages).values({ id: msgId, threadId: id, senderId: user.id, kind: 'text', body, held: screen.hold, heldReasons: screen.hold ? screen.reasons : null });
+    if (screen.hold) await countSpike(db, ctx.monitor, 'held_messages');
     if (!screen.hold) {
       await services.notify(t.participantIds.filter((p) => p !== user.id), { title: user.name || 'New message', body: body.slice(0, 120), link: `/thread/${id}` });
     }

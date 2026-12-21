@@ -47,6 +47,10 @@ output "api_env" {
   value = local.api_env
 }
 
+output "web_env_names" {
+  value = [for e in google_cloud_run_v2_service.web.template[0].containers[0].env : e.name]
+}
+
 output "api_env_file_keys" {
   value = join(",", sort(keys(local.api_secrets)))
 }

@@ -107,6 +107,10 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
           EXPO_PUBLIC_MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
+          EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL }}
+          EXPO_PUBLIC_APP_ENV: ${{ github.job }}
+          # Optional (RUNBOOK step 10): error reports from the mobile web app.
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
@@ -177,6 +181,10 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
           EXPO_PUBLIC_MEDIA_ORIGIN: ${{ vars.MEDIA_ORIGIN }}
+          EXPO_PUBLIC_WEB_URL: ${{ vars.WEB_URL }}
+          EXPO_PUBLIC_APP_ENV: ${{ github.job }}
+          # Optional (RUNBOOK step 10): error reports from the mobile web app.
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}

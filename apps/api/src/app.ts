@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { redactPath } from '@talented/core';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import type { Db } from './db';
@@ -17,20 +18,14 @@ import { adminRoutes } from './routes/admin';
 import { profileRoutes } from './routes/profile';
 import { createMediaStore, type MediaStore } from './media';
 import { createServices, type Services } from './services';
+import { createMonitor, logMonitor, type Monitor } from './monitoring';
 
 /**
  * Logging (F9): request URLs are logged, but secret parts of them are not.
  * Package links carry their access token in the path; authorization headers
  * and bodies (which hold sign-in codes and refresh tokens) are never logged.
  */
-const SECRET_PATHS: Array<[RegExp, string]> = [[/^\/public\/packages\/[^/?#]+/, '/public/packages/:redacted']];
-
-export function redactUrl(url: string): string {
-  let out = url;
-  for (const [re, to] of SECRET_PATHS) out = out.replace(re, to);
-  // Query strings may carry tokens from old links; keep only the path.
-  return out.split('?')[0]!;
-}
+export const redactUrl = redactPath;
 
 export const loggerOptions = {
   level: 'info',
@@ -75,7 +70,7 @@ function securityHeaders(app: FastifyInstance, config: Config) {
   });
 }
 
-export async function buildApp(opts: { db: Db; config: Config; services?: Services; media?: MediaStore; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
+export async function buildApp(opts: { db: Db; config: Config; services?: Services; media?: MediaStore; monitor?: Monitor; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
   const hops = opts.config.trustProxy;
   const app = Fastify({
     logger: opts.logger ? loggerOptions : false,
@@ -91,8 +86,15 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   if (opts.config.edgeSecret) edgeOnly(app, opts.config.edgeSecret);
   perIpLimit(app);
   securityHeaders(app, opts.config);
-  const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log), media: opts.media ?? createMediaStore(opts.config) };
-  app.setErrorHandler((err, _req, reply) => sendError(err, reply));
+  const monitor = opts.monitor ?? (opts.config.sentry ? createMonitor(opts.config, app.log) : logMonitor(app.log));
+  app.decorate('monitor', monitor);
+  const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log), media: opts.media ?? createMediaStore(opts.config), monitor };
+  app.setErrorHandler((err, req, reply) => {
+    const sent = sendError(err, reply);
+    // Only unexpected failures are reported; 4xx answers are the API working as designed.
+    if (reply.statusCode >= 500) monitor.error(err, `${req.method} ${req.routeOptions.url ?? 'unmatched route'}`);
+    return sent;
+  });
   app.get('/health', async () => ({ ok: true }));
   authRoutes(app, ctx);
   accountRoutes(app, ctx);

@@ -144,3 +144,34 @@ run "dmarc_policy_is_checked" {
 
   expect_failures = [var.dmarc_policy]
 }
+
+run "error_reports_go_to_sentry_only_when_a_dsn_is_set" {
+  command = apply
+
+  variables {
+    sentry_dsn = { production = "https://0123456789abcdef0123456789abcdef@o1.ingest.de.sentry.io/2" }
+  }
+
+  assert {
+    condition     = module.production.api_env.SENTRY_DSN == "https://0123456789abcdef0123456789abcdef@o1.ingest.de.sentry.io/2"
+    error_message = "Production's API and jobs must get the DSN."
+  }
+  assert {
+    condition     = contains(module.production.web_env_names, "SENTRY_DSN") && !contains(module.staging.web_env_names, "SENTRY_DSN")
+    error_message = "Only the website with a DSN reports errors."
+  }
+  assert {
+    condition     = !contains(keys(module.staging.api_env), "SENTRY_DSN")
+    error_message = "Staging has no DSN, so it must not report."
+  }
+}
+
+run "refuses_a_dsn_that_is_not_sentry" {
+  command = plan
+
+  variables {
+    sentry_dsn = { staging = "https://collector.example.com/1" }
+  }
+
+  expect_failures = [var.sentry_dsn]
+}

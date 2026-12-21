@@ -51,6 +51,17 @@ variable "push_enabled" {
   default     = { staging = false, production = false }
 }
 
+variable "sentry_dsn" {
+  description = "Sentry DSNs for the API and website, per environment (RUNBOOK step 10). Not secret: a DSN only lets clients send events."
+  type        = object({ staging = optional(string), production = optional(string) })
+  default     = {}
+
+  validation {
+    condition     = alltrue([for d in values(var.sentry_dsn) : d == null || can(regex("^https://[a-f0-9]{32}@o[0-9]+\\.ingest\\.([a-z]{2}\\.)?sentry\\.io/[0-9]+$", d))])
+    error_message = "Each Sentry DSN must look like https://<key>@o123.ingest.de.sentry.io/456."
+  }
+}
+
 variable "resend_api_key_staging" {
   type      = string
   sensitive = true

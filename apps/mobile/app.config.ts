@@ -24,6 +24,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // ship as store builds; revisit if a paid plan or a self-hosted update server
     // with code signing becomes worthwhile.
     updates: { enabled: false },
+    plugins: [
+      ...(config.plugins ?? []),
+      // Native crash reporting. Source maps go to Sentry only when SENTRY_AUTH_TOKEN is set
+      // as an EAS secret (RUNBOOK step 10); otherwise the build skips the upload.
+      ['@sentry/react-native/expo', { organization: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT, url: 'https://de.sentry.io/', disableAutoUpload: !process.env.SENTRY_AUTH_TOKEN }],
+    ],
     android: {
       ...config.android,
       // Firebase's config for push on Android (FCM), from an Expo file environment variable.

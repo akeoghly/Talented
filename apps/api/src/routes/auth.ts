@@ -15,6 +15,7 @@ import { photosOf } from '../photos';
 import { clearSessionCookie, deliverSession, isWebClient, refreshCookie } from '../webSession';
 import { describeDevice, edgeLocation, notMeToken, openNotMeToken } from '../signinNotice';
 import { audit } from '../audit';
+import { countSpike } from '../monitoring';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** Wrong tries allowed on one code. */
@@ -33,6 +34,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/auth/code', async (req) => {
     const { email } = parse(signInSchema, req.body);
     const normalized = email.toLowerCase();
+    await countSpike(db, ctx.monitor, 'code_requests');
     const slow = 'Too many codes requested. Please wait a little and try again.';
     // Limits stop code guessing by re-requesting, and stop the endpoint being used to flood an inbox (F3).
     await enforce(db, `code:ip:${req.ip}`, 20, HOUR, slow);
@@ -82,6 +84,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     const ok = timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(codeHash(normalized, code)));
     if (!ok) {
       await db.update(signInCodes).set({ attempts: row.attempts + 1 }).where(eq(signInCodes.email, normalized));
+      await countSpike(db, ctx.monitor, 'failed_codes');
       // Failures count per email across codes, so asking for a new code doesn't reset them.
       const failures = await hit(db, `verify-fail:${who(normalized)}`, MAX_FAILURES_PER_DAY, DAY);
       if (failures.count >= MAX_FAILURES_PER_DAY) {

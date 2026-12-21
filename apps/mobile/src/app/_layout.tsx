@@ -8,6 +8,7 @@ import { useFonts, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } 
 import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold } from '@expo-google-fonts/instrument-sans';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { colors } from '@/ui/theme';
+import { withMonitoring } from '@/lib/monitoring';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -15,7 +16,9 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1 } },
 });
 
-export default function RootLayout() {
+export default withMonitoring(RootLayout);
+
+function RootLayout() {
   const [fontsLoaded] = useFonts({
     BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold,
     InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold,

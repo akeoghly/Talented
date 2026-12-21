@@ -13,6 +13,7 @@ import { iso } from '../ids';
 import { block, blockedFor, clear, DAY, enforce, hit, HOUR, subjectKey } from '../ratelimit';
 import { revokeAllSessions } from '../sessions';
 import { newTotpSecret, openSecret, otpauthUri, sealSecret, verifyTotp } from '../totp';
+import { countSpike } from '../monitoring';
 
 /**
  * The admin page's API (ROADMAP B7). Separate from user sign-in in every way:
@@ -56,6 +57,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   }
 
   async function failure(email: string) {
+    await countSpike(db, ctx.monitor, 'admin_failures');
     const f = await hit(db, `admin-fail:${who(email)}`, 10, DAY);
     if (f.count >= 10) {
       await block(db, `admin-lock:${who(email)}`, HOUR);

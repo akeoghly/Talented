@@ -6,6 +6,7 @@ import type { Db } from './db';
 import { orgs, sessions, users } from './db/schema';
 import { forbidden, HttpError, readToken } from './http';
 import type { MediaStore } from './media';
+import type { Monitor } from './monitoring';
 import type { Services } from './services';
 
 export interface Ctx {
@@ -13,6 +14,7 @@ export interface Ctx {
   config: Config;
   services: Services;
   media: MediaStore;
+  monitor: Monitor;
 }
 
 export type UserRow = typeof users.$inferSelect;

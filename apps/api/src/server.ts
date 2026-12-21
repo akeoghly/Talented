@@ -14,6 +14,6 @@ const app = await buildApp({ db, config, media, logger: true });
 await app.listen({ port: config.port, host: config.host });
 
 // Retention jobs also run hourly while the server is up (the scheduled Cloud Run job is the main trigger).
-const runJobs = () => runAll(db, media).catch((err) => app.log.error({ err }, 'scheduled jobs failed'));
+const runJobs = () => runAll(db, media).catch((err) => app.monitor.error(err, 'hourly jobs'));
 setInterval(runJobs, 60 * 60 * 1000).unref();
 void runJobs();

@@ -8,6 +8,7 @@ import { blocks, castings, messages, orgs, reports, threads, users } from '../db
 import { badRequest, forbidden, notFound, parse } from '../http';
 import { iso, newId } from '../ids';
 import { DAY, enforce } from '../ratelimit';
+import { countSpike } from '../monitoring';
 
 export const REPORT_REASONS = ['scam', 'asks_for_money', 'harassment', 'inappropriate', 'fake', 'other'] as const;
 
@@ -45,6 +46,7 @@ export function safetyRoutes(app: FastifyInstance, ctx: Ctx) {
     }
     const id = newId('rep');
     await db.insert(reports).values({ id, reporterId: user.id, ...input, note: input.note ?? null });
+    await countSpike(db, ctx.monitor, 'reports');
     await audit(db, { actorType: 'user', actorId: user.id, action: 'report.created', subjectType: input.subjectType, subjectId: input.subjectId, detail: { reportId: id, reason: input.reason } });
     return { id, message: 'Thanks. Our team reviews every report, usually within a day.' };
   });

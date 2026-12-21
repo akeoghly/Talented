@@ -49,6 +49,11 @@ export interface Config {
   /** Servers never run migrations on start: a separate step does, with its own database role (B2). */
   migrateOnStart: boolean;
   pushEnabled: boolean;
+  /**
+   * Error reports and alerts (B11). Unset means they go to the server log only.
+   * Events are scrubbed by @talented/core scrubEvent before they leave the server.
+   */
+  sentry?: { dsn: string; release?: string };
   email: { provider: 'log' } | { provider: 'resend'; apiKey: string; from: string };
   /** Emails allowed to sign in to the admin page (with an authenticator app too). */
   adminEmails: string[];
@@ -172,6 +177,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const seedDemo = flag(env.SEED_DEMO) ?? !server;
   if (appEnv === 'production' && seedDemo) problems.push('SEED_DEMO can’t be turned on in production.');
 
+  const sentryDsn = env.SENTRY_DSN || undefined;
+  if (sentryDsn && !/^https:\/\/[a-f0-9]{32}@o\d+\.ingest\.(?:[a-z]{2}\.)?sentry\.io\/\d+$/.test(sentryDsn)) problems.push('SENTRY_DSN must be the DSN Sentry shows for the project, like https://<key>@o123.ingest.de.sentry.io/456.');
+
   const edgeSecret = env.EDGE_SECRET || undefined;
   if (edgeSecret !== undefined && edgeSecret.length < 32) problems.push('EDGE_SECRET must be at least 32 random characters.');
 
@@ -217,6 +225,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     edgeSecret,
     migrateOnStart: !server,
     pushEnabled: flag(env.PUSH_ENABLED) ?? false,
+    sentry: sentryDsn ? { dsn: sentryDsn, release: env.RELEASE || env.K_REVISION || undefined } : undefined,
     email,
     adminEmails,
     acraResourceIds,

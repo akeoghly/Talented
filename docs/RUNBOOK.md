@@ -1,6 +1,6 @@
 # Runbook: infrastructure, deploys, email and app builds
 
-This covers ROADMAP B1–B4. I wrote it so you can follow it step by step. You run these steps with your own sign-ins: I don't hold keys to any of your accounts.
+This covers ROADMAP B1–B4, B11 (monitoring) and B12 (backups). I wrote it so you can follow it step by step. You run these steps with your own sign-ins: I don't hold keys to any of your accounts.
 
 **What's in the repository**
 
@@ -333,6 +333,51 @@ The sign-in code email shows:
 
 The link opens `/not-me` on the website. Nothing happens until the person presses **Sign me out everywhere**, so a mail scanner opening the link does nothing. Pressing it cancels the code and ends every session on the account.
 
+
+## Step 10. Monitoring and alerts (B11)
+
+The code is ready; it stays silent until you give it somewhere to send reports. Error reports are scrubbed before they leave the server or the phone (`packages/core/src/scrub.ts`): no names, emails, codes, tokens, IP addresses, message text or request bodies.
+
+**Sentry (errors and spike alerts)**
+
+1. Sign up at sentry.io on the free plan, and choose the **EU (Germany)** data region. The privacy notice says Germany, and the region can't be changed later.
+2. Create two projects:
+   - `talented-server` (platform Node.js), used by the API, the scheduled jobs and the website
+   - `talented-app` (platform React Native)
+3. In each project's **Settings → Security & Privacy**, turn on **Data Scrubber**, **Use Default Scrubbers** and **Prevent Storing of IP Addresses**. These repeat our own scrubbing on Sentry's side.
+4. Server DSN: copy `talented-server`'s DSN (Settings → Client Keys) into `terraform.tfvars`, then run `terraform apply`:
+   ```hcl
+   sentry_dsn = { staging = "https://…@o….ingest.de.sentry.io/…", production = "https://…@o….ingest.de.sentry.io/…" }
+   ```
+   One DSN for both is fine: events carry `environment` = staging or production.
+5. App DSN: in `apps/mobile`, store `talented-app`'s DSN as an EAS variable for both build environments (a DSN only lets clients send events, so plain text is fine). The next app build picks it up:
+   ```bash
+   npx eas-cli env:create --name EXPO_PUBLIC_SENTRY_DSN --value "https://…" --environment preview --environment production --visibility plaintext
+   ```
+   For the mobile web app, add the same value as `EXPO_PUBLIC_SENTRY_DSN` to the `staging` and `production` GitHub environments' variables, so its CSP allows Sentry.
+6. Optional, for readable app stack traces: create an organisation auth token in Sentry with only the `project:releases` and `org:read` scopes, and save it as an EAS **secret** `SENTRY_AUTH_TOKEN`, with `SENTRY_ORG` and `SENTRY_PROJECT=talented-app` as plain variables. Without them the build skips uploading source maps.
+7. Alerts to your phone: install the Sentry app and sign in. In Sentry, **Alerts → Create Alert → Issues**, project `talented-server`, and make three rules, each notifying you by email and mobile push:
+   - **New problem:** "A new issue is created", environment production.
+   - **Spikes:** "The event's tags match `alert` equals `spike`", every time, at most once every 5 minutes. These come from the hourly counters in `apps/api/src/monitoring.ts` (sign-in codes, wrong codes, held messages, reports, admin sign-in failures).
+   - **Error surge:** "The issue is seen more than 50 times in 1 hour".
+   Make the first rule for `talented-app` too.
+8. **Gate check:** send a test alert from production and confirm it reaches your phone:
+   ```bash
+   gcloud run jobs execute scheduled-jobs --region asia-southeast1 --project PRODUCTION_PROJECT_ID --args="--import,tsx,src/jobs.ts,test-alert" --wait
+   ```
+
+**Uptime checks**
+
+1. Sign up at UptimeRobot (free plan: checks every 5 minutes). When you sign up, check that the free plan's terms allow a business's site; if they don't, Better Stack's free tier works the same way.
+2. Add three HTTP(S) monitors:
+   - `https://api.talented.sg/health`, keyword `"ok":true`
+   - `https://talented.sg/`
+   - `https://app.talented.sg/`
+3. Install the UptimeRobot app for push alerts, and add your email as a second alert contact.
+4. Optionally add a public status page at `status.talented.sg`.
+
+**Tuning:** the spike thresholds are set well above launch traffic. If an alert fires for normal growth, raise that number in `SPIKES` (`apps/api/src/monitoring.ts`) and deploy.
+
 ---
 
 ## Free-tier limits (check each when you set up)
@@ -353,6 +398,8 @@ These are the limits as I understand them. Providers change them, so check each 
 | Resend | 3,000 emails a month, 100 a day, 1 domain | Sign-in codes for both environments share these |
 | Expo | Push is free; a small number of builds a month | Batch builds |
 | Firebase Cloud Messaging | Free | Android push |
+| Sentry | 5,000 errors a month, 1 user, 30 days' history | Server and app errors, spike alerts |
+| UptimeRobot | 50 monitors, checked every 5 minutes | 3 monitors |
 
 **Watch these first:**
 - Resend's 100 emails a day. Each sign-in is one email.

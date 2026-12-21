@@ -99,6 +99,12 @@ variable "seed_demo" {
   default     = false
 }
 
+variable "sentry_dsn" {
+  description = "Where the API, jobs and website send error reports; null turns reporting off."
+  type        = string
+  default     = null
+}
+
 variable "push_enabled" {
   type    = bool
   default = false

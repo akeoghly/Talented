@@ -5,6 +5,8 @@ import { writeFileSync } from 'node:fs';
 const api = new URL(process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').origin;
 // Photo links: R2 on servers (https://<account>.r2.cloudflarestorage.com); locally the API serves them.
 const media = process.env.EXPO_PUBLIC_MEDIA_ORIGIN ? new URL(process.env.EXPO_PUBLIC_MEDIA_ORIGIN).origin : api;
+// Error reports go to Sentry's ingest host when a DSN is built in (B11).
+const sentry = process.env.EXPO_PUBLIC_SENTRY_DSN ? new URL(process.env.EXPO_PUBLIC_SENTRY_DSN).origin : '';
 const local = api.startsWith('http://localhost') || api.startsWith('http://127.0.0.1');
 
 const csp = [
@@ -13,7 +15,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'", // React Native Web writes its styles at run time
   `img-src 'self' data: blob: ${[...new Set([api, media])].join(' ')}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${api} blob: data:`, // the photo picker hands back a blob: or data: URL to read
+  `connect-src 'self' ${[api, sentry].filter(Boolean).join(' ')} blob: data:`, // the photo picker hands back a blob: or data: URL to read
   "media-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

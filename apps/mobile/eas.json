@@ -14,7 +14,9 @@
       "distribution": "internal",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.talented.sg"
+        "EXPO_PUBLIC_API_URL": "https://staging-api.talented.sg",
+        "EXPO_PUBLIC_WEB_URL": "https://staging.talented.sg",
+        "EXPO_PUBLIC_APP_ENV": "staging"
       },
       "android": {
         "buildType": "apk"
@@ -26,7 +28,9 @@
       "environment": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.talented.sg"
+        "EXPO_PUBLIC_API_URL": "https://api.talented.sg",
+        "EXPO_PUBLIC_WEB_URL": "https://talented.sg",
+        "EXPO_PUBLIC_APP_ENV": "production"
       }
     }
   },

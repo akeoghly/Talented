@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sentry/node": "^11.28.0",
     "@talented/core": "workspace:*",
     "next": "16.5.2",
     "qrcode": "^1.5.4",
