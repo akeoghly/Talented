@@ -122,3 +122,10 @@ export const SENTRY_DATA_COLLECTION = {
   graphQL: { document: false, variables: false },
   genAI: { inputs: false, outputs: false },
 };
+
+/**
+ * Sentry integrations to turn off. ProcessSession sends "release health" sessions,
+ * which skip beforeSend and carry the client's IP address and user id.
+ */
+export const SENTRY_DROPPED_INTEGRATIONS = ['ProcessSession'];
+export const withoutDroppedIntegrations = <T extends { name: string }>(list: T[]) => list.filter((i) => !SENTRY_DROPPED_INTEGRATIONS.includes(i.name));

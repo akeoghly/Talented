@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node';
-import { SENTRY_DATA_COLLECTION, scrubBreadcrumb, scrubEvent, scrubText } from '@talented/core';
+import { SENTRY_DATA_COLLECTION, scrubBreadcrumb, scrubEvent, withoutDroppedIntegrations, scrubText } from '@talented/core';
 import type { Config } from './config';
 import type { Db } from './db';
 import { HOUR, hit } from './ratelimit';
@@ -38,6 +38,7 @@ export function createMonitor(config: Config, log: Log, opts: { transport?: Sent
       dataCollection: { ...SENTRY_DATA_COLLECTION, mcp: { inputs: false, outputs: false } },
       tracesSampleRate: 0,
       maxBreadcrumbs: 30,
+      integrations: withoutDroppedIntegrations,
       ...(opts.transport ? { transport: opts.transport } : {}),
       beforeSend: (event) => scrubEvent(event),
       beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),

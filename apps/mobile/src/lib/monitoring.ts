@@ -19,6 +19,8 @@ if (dsn) {
     attachScreenshot: false,
     attachViewHierarchy: false,
     maxBreadcrumbs: 30,
+    // Session tracking sends release-health data outside beforeSend; it stays off.
+    enableAutoSessionTracking: false,
     beforeSend: (event) => scrubEvent(event),
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
   });

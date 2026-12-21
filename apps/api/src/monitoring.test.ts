@@ -57,7 +57,8 @@ describe('monitoring', () => {
     const sent: string[] = [];
     const transport = (options: Parameters<typeof Sentry.createTransport>[0]) =>
       Sentry.createTransport(options, async (req) => { sent.push(typeof req.body === 'string' ? req.body : new TextDecoder().decode(req.body)); return { statusCode: 200 }; });
-    const config = loadConfig({ APP_ENV: 'test', SENTRY_DSN: DSN });
+    // A release makes Sentry send sessions too (as on Cloud Run), so set one.
+    const config = loadConfig({ APP_ENV: 'test', SENTRY_DSN: DSN, RELEASE: 'test-release' });
     const lines: string[] = [];
     const log = { error: (_o: object, m: string) => lines.push(m), warn: (_o: object, m: string) => lines.push(m) };
     const monitor = createMonitor(config, log, { transport });
@@ -78,6 +79,7 @@ describe('monitoring', () => {
     expect(all).toContain('Could not send code [code] to [email] (call me on [phone])');
     expect(all).toContain('Many reports in the last hour');
     expect(all).toContain('"id":"u_42"');
+    expect(all).not.toContain('"type":"session"');
     for (const secret of ['daniel@example.com', '482913', '91234567', '203.0.113.7', 'secret-package-token', 'eyJhbGciOi', 'talented_refresh', 'r1"']) {
       expect(all).not.toContain(secret);
     }
