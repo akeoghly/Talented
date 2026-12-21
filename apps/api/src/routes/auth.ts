@@ -9,6 +9,7 @@ import { orgs, pushTokens, representations, sessions, signInCodes, talentProfile
 import { conflict, HttpError, notFound, parse } from '../http';
 import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey } from '../ratelimit';
 import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
+import { checkAcra } from './admin';
 import { newId, today } from '../ids';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -141,6 +142,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       await tx.insert(orgs).values({ id, kind: input.kind, name: input.name, uen, verification: 'pending', divisions: input.kind === 'agency' ? [] : null });
       await tx.update(users).set({ orgId: id, name: user.name || input.yourName, roles: [...new Set([...user.roles, input.kind])] }).where(eq(users.id, user.id));
     });
+    // The ACRA lookup runs in the background; the admin page shows its result.
+    void checkAcra(ctx, id).catch((err) => req.log.warn({ err }, 'ACRA check failed'));
     return { id, verification: 'pending' };
   });
 

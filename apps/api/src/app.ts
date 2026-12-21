@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth';
 import { castingRoutes } from './routes/castings';
 import { messagingRoutes } from './routes/messaging';
 import { safetyRoutes } from './routes/safety';
+import { adminRoutes } from './routes/admin';
 import { createServices, type Services } from './services';
 
 /**
@@ -62,5 +63,6 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   agencyRoutes(app, ctx);
   messagingRoutes(app, ctx);
   safetyRoutes(app, ctx);
+  adminRoutes(app, ctx);
   return app;
 }

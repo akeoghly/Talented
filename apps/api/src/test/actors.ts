@@ -22,6 +22,8 @@ const EMAIL: Record<Exclude<Actor, 'anon'>, string> = {
 };
 
 export interface Harness {
+  /** Sign-in codes sent, keyed by email (admin codes as admin:<email>). */
+  codes: Map<string, string>;
   app: FastifyInstance;
   handle: DbHandle;
   routes: Array<{ method: string; url: string }>;
@@ -38,6 +40,8 @@ export async function harness(): Promise<Harness> {
     async notify() {},
     async sendCode(email, code) { codes.set(email, code); },
     async sendLockout() {},
+    async sendAdminCode(email, code) { codes.set(`admin:${email}`, code); },
+    async acraLookup(uen) { return uen === '202412345A' ? { found: true, entityName: 'TEST CO PTE. LTD.', entityStatus: 'Live Company' } : { found: false }; },
   };
   const routes: Array<{ method: string; url: string }> = [];
   const app = await buildApp({
@@ -55,7 +59,7 @@ export async function harness(): Promise<Harness> {
   for (const [actor, email] of Object.entries(EMAIL)) tokens.set(actor as Actor, await signIn(email));
   await handle.db.execute(sql`update users set status = 'suspended' where email = ${EMAIL.suspended}`);
   return {
-    app, handle, routes,
+    app, handle, routes, codes,
     token: (a) => tokens.get(a),
     freshToken: async (a) => {
       if (a === 'anon' || a === 'suspended') return tokens.get(a);

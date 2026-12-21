@@ -4,6 +4,7 @@ import type { Config } from './config';
 import type { Db } from './db';
 import { notifications, pushTokens } from './db/schema';
 import { newId } from './ids';
+import { dataGovAcraLookup, type AcraLookup } from './acra';
 
 export interface Notice {
   title: string;
@@ -17,6 +18,10 @@ export interface Services {
   sendCode(email: string, code: string): Promise<void>;
   /** Too many wrong codes: tell the inbox owner that sign-in is paused. */
   sendLockout(email: string): Promise<void>;
+  /** Admin page sign-in code. */
+  sendAdminCode?(email: string, code: string): Promise<void>;
+  /** Looks a UEN up in ACRA's data (acra.ts). */
+  acraLookup?: AcraLookup;
 }
 
 /** Stores an in-app notification and sends a push through Expo's push service when enabled. */
@@ -64,6 +69,14 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
         'talented will never ask you for this code by phone, message or email. If you didn’t ask for it, ignore this email: nobody can sign in without the code.',
       ].join('\n'), { code });
     },
+    async sendAdminCode(email, code) {
+      await sendEmail(email, `${code} is your talented admin code`, [
+        `Your admin sign-in code is ${code}. It expires in 10 minutes. You also need your authenticator app.`,
+        '',
+        'If you didn’t try to sign in to the talented admin page, someone has your email address and may be trying: tell security@talented.sg.',
+      ].join('\n'), { code });
+    },
+    acraLookup: dataGovAcraLookup(config.acraResourceIds),
     async sendLockout(email) {
       await sendEmail(email, 'Sign-in paused on your talented account', [
         'Someone entered too many wrong sign-in codes for this email, so we’ve paused sign-in for an hour.',

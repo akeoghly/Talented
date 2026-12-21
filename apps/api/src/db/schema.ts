@@ -246,3 +246,39 @@ export const auditLog = pgTable('audit_log', {
   detail: jsonb('detail').$type<Record<string, unknown>>(),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [index('audit_subject_idx').on(t.subjectType, t.subjectId), index('audit_created_idx').on(t.createdAt)]);
+
+/** People who can use the admin page. Only emails listed in ADMIN_EMAILS can sign in. */
+export const admins = pgTable('admins', {
+  email: text('email').primaryKey(),
+  /** Authenticator secret, encrypted (totp.ts). Null until enrolled. */
+  totpSecret: text('totp_secret'),
+  /** Last accepted 30-second step, so a code can't be used twice. */
+  lastTotpStep: integer('last_totp_step'),
+  /** Enrolment in progress: the proposed secret and a hash of the one-time enrolment token. */
+  pendingTotpSecret: text('pending_totp_secret'),
+  enrolTokenHash: text('enrol_token_hash'),
+  enrolExpiresAt: ts('enrol_expires_at'),
+  enrolledAt: ts('enrolled_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+/** Admin sessions: 8 hours at most, 30 minutes idle. Only SHA-256 hashes of tokens are stored. */
+export const adminSessions = pgTable('admin_sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  email: text('email').notNull().references(() => admins.email),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  lastUsedAt: ts('last_used_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+  revokedAt: ts('revoked_at'),
+});
+
+/** Result of the automatic ACRA lookup for an organisation's UEN. */
+export const acraChecks = pgTable('acra_checks', {
+  orgId: text('org_id').primaryKey().references(() => orgs.id),
+  checkedAt: ts('checked_at').notNull().defaultNow(),
+  found: boolean('found'),
+  entityName: text('entity_name'),
+  entityStatus: text('entity_status'),
+  nameMatches: boolean('name_matches'),
+  error: text('error'),
+});

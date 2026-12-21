@@ -42,6 +42,10 @@ export interface Config {
   trustProxy: number;
   pushEnabled: boolean;
   email: { provider: 'log' } | { provider: 'resend'; apiKey: string; from: string };
+  /** Emails allowed to sign in to the admin page (with an authenticator app too). */
+  adminEmails: string[];
+  /** data.gov.sg resource ids of the ACRA corporate entity tables; empty means the check is skipped. */
+  acraResourceIds: string[];
 }
 
 export class ConfigError extends Error {
@@ -155,6 +159,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const trustProxy = Number(env.TRUST_PROXY ?? 0);
   if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) problems.push('TRUST_PROXY must be a number of proxy hops from 0 to 5.');
 
+  // ---- admin ----
+  const adminEmails = (env.ADMIN_EMAILS ?? (server ? '' : 'admin@example.com')).split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (adminEmails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) problems.push('ADMIN_EMAILS must be a comma-separated list of email addresses.');
+  const acraResourceIds = (env.ACRA_RESOURCE_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (acraResourceIds.some((id) => !/^[A-Za-z0-9_-]{4,80}$/.test(id))) problems.push('ACRA_RESOURCE_IDS must be data.gov.sg resource ids.');
+
   if (problems.length) throw new ConfigError(problems);
 
   return {
@@ -173,5 +183,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustProxy,
     pushEnabled: flag(env.PUSH_ENABLED) ?? false,
     email,
+    adminEmails,
+    acraResourceIds,
   };
 }

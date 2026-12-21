@@ -36,6 +36,13 @@
       "when": 1797817266495,
       "tag": "0004_push_token_session",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797817591990,
+      "tag": "0005_admin",
+      "breakpoints": true
     }
   ]
 }
