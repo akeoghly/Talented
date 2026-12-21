@@ -65,13 +65,16 @@ export function otpauthUri(secret: string, account: string) {
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent('talented admin')}&algorithm=SHA1&digits=6&period=30`;
 }
 
+/** Full 128-bit GCM tag, fixed on both sides, so a shortened tag can't pass. */
+const TAG_BYTES = 16;
+
 function key(pepper: Uint8Array) {
   return Buffer.from(hkdfSync('sha256', pepper, Buffer.alloc(0), 'talented-admin-totp-v1', 32));
 }
 
 export function sealSecret(pepper: Uint8Array, secret: string): string {
   const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', key(pepper), iv);
+  const c = createCipheriv('aes-256-gcm', key(pepper), iv, { authTagLength: TAG_BYTES });
   const enc = Buffer.concat([c.update(secret, 'utf8'), c.final()]);
   return ['v1', iv.toString('base64url'), enc.toString('base64url'), c.getAuthTag().toString('base64url')].join('.');
 }
@@ -79,7 +82,7 @@ export function sealSecret(pepper: Uint8Array, secret: string): string {
 export function openSecret(pepper: Uint8Array, sealed: string): string {
   const [v, iv, enc, tag] = sealed.split('.');
   if (v !== 'v1' || !iv || !enc || !tag) throw new Error('bad sealed secret');
-  const d = createDecipheriv('aes-256-gcm', key(pepper), Buffer.from(iv, 'base64url'));
+  const d = createDecipheriv('aes-256-gcm', key(pepper), Buffer.from(iv, 'base64url'), { authTagLength: TAG_BYTES });
   d.setAuthTag(Buffer.from(tag, 'base64url'));
   return Buffer.concat([d.update(Buffer.from(enc, 'base64url')), d.final()]).toString('utf8');
 }

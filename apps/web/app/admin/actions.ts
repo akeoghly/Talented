@@ -66,7 +66,8 @@ export async function act(form: FormData) {
   const tab = /^(orgs|reports|held|audit)$/.test(str(form, 'tab')) ? str(form, 'tab') : 'orgs';
   const status = str(form, 'status');
   const where = `/admin?tab=${tab}${/^[a-z]{1,20}$/.test(status) ? `&status=${status}` : ''}`;
-  const make = ACTIONS[action];
+  // Own keys only, so input like "constructor" can't reach inherited functions.
+  const make = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined;
   if (!make || !/^[A-Za-z0-9_]{1,60}$/.test(id)) redirect(`${where}&error=${encodeURIComponent('Unknown action')}`);
   const [path, body] = make(id, str(form, 'note'));
   let error = '';

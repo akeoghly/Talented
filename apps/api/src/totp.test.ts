@@ -24,5 +24,9 @@ describe('TOTP (RFC 6238)', () => {
     expect(sealed).not.toContain('JBSWY3DPEHPK3PXP');
     expect(openSecret(pepper, sealed)).toBe('JBSWY3DPEHPK3PXP');
     expect(() => openSecret(new TextEncoder().encode('q'.repeat(40)), sealed)).toThrow();
+    // A tag cut short is refused, not checked on fewer bytes.
+    const [v, iv, enc, tag] = sealed.split('.');
+    const short = [v, iv, enc, Buffer.from(tag!, 'base64url').subarray(0, 4).toString('base64url')].join('.');
+    expect(() => openSecret(pepper, short)).toThrow();
   });
 });

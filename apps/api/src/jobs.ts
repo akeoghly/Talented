@@ -23,7 +23,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const name = process.argv[2];
   const config = loadConfig();
   const { db, close } = await connect({ url: config.databaseUrl, dataDir: config.dataDir, tls: config.databaseTls });
-  const result = name === 'all' ? await runAll(db) : await JOBS[name ?? '']?.(db);
+  const result = name === 'all' ? await runAll(db) : (name && Object.hasOwn(JOBS, name) ? await JOBS[name]!(db) : undefined);
   if (result === undefined && name !== 'all') {
     console.error(`Unknown job. Use one of: all, ${Object.keys(JOBS).join(', ')}`);
     process.exitCode = 1;
