@@ -102,19 +102,20 @@ function refreshOnce(): Promise<boolean> {
   return refreshing;
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}, retried = false): Promise<T> {
+/** `raw` sends a file as the body (photo uploads); `body` sends JSON. */
+export async function api<T>(path: string, init: { method?: string; body?: unknown; raw?: { data: Blob; type: string } } = {}, retried = false): Promise<T> {
   if (!accessToken && !retried && !path.startsWith('/auth/') && (await canRefresh())) await refreshOnce();
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
-      method: init.method ?? (init.body ? 'POST' : 'GET'),
+      method: init.method ?? (init.body || init.raw ? 'POST' : 'GET'),
       ...webInit(path),
       headers: {
         ...webHeaders,
-        ...(init.body ? { 'content-type': 'application/json' } : {}),
+        ...(init.raw ? { 'content-type': init.raw.type } : init.body ? { 'content-type': 'application/json' } : {}),
         ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: init.body ? JSON.stringify(init.body) : undefined,
+      body: init.raw ? init.raw.data : init.body ? JSON.stringify(init.body) : undefined,
     });
   } catch {
     throw new ApiError(0, 'offline', 'Can’t reach Talented. Check your connection and try again.');

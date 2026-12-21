@@ -13,10 +13,13 @@ export interface PublicCasting {
   usageShort: string; usageLong: string; posterType: 'agency' | 'company'; posterName: string; posterVerified: boolean;
   client: string | null; agencyCommissionPct: number | null; roles: PublicRole[];
 }
+/** Photo links signed for 10 minutes; present only when the agency shared photos. */
+export interface PackagePhoto { url: string; thumbUrl: string; width: number; height: number }
+
 export interface PublicPackage {
   title: string; agency: { name: string; verified: boolean }; clientName: string; expiresAt: string;
   show: { photos: boolean; sizes: boolean; reels: boolean; rates: boolean };
-  talent: Array<{ id: string; name: string; tone: number; playingAge: string; heightCm?: number | null; languages?: string[]; photoCount?: number; hasReel?: boolean }>;
+  talent: Array<{ id: string; name: string; tone: number; playingAge: string; heightCm?: number | null; languages?: string[]; photoCount?: number; photos?: PackagePhoto[]; hasReel?: boolean }>;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; status: number; message: string };

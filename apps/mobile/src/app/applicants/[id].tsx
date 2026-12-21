@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PhotoStrip } from '@/ui/photos';
 import { MessageSquare, Video } from 'lucide-react-native';
 import { STATUS_LABEL, type ApplicationStatus } from '@talented/core';
 import { api } from '@/lib/api';
@@ -73,7 +74,7 @@ function ApplicantRow({ a, roleName, busy, onMove }: { a: Applicant; roleName?: 
   return (
     <View style={{ paddingHorizontal: 20, paddingVertical: 14, gap: 10 }}>
       <Row gap={12} style={{ alignItems: 'flex-start' }}>
-        <Portrait tone={t.tone} size={{ w: 64, h: 80 }} radius={10} />
+        <Portrait tone={t.tone} uri={t.photos[0]?.thumbUrl} size={{ w: 64, h: 80 }} radius={10} />
         <View style={{ flex: 1, gap: 2 }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>{t.name}</Text>
@@ -87,6 +88,8 @@ function ApplicantRow({ a, roleName, busy, onMove }: { a: Applicant; roleName?: 
           ) : null}
         </View>
       </Row>
+      {t.photos.length > 1 ? <PhotoStrip photos={t.photos} height={96} /> : null}
+      {t.bio ? <Small numberOfLines={3}>{t.bio}</Small> : null}
       {a.answer ? <View style={{ backgroundColor: colors.surface, borderRadius: 12, padding: 12 }}><Small style={{ color: colors.ink }}>“{a.answer}”</Small></View> : null}
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {(NEXT[a.status] ?? []).map((n) => <Button key={n.to} small kind={n.kind} title={n.label} disabled={busy} onPress={() => onMove(n.to)} />)}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isPlausibleUen } from './rules';
+import { contactDetailsIn } from './safety';
 
 /**
  * Self-tape links (SECURITY.md F10). Only https links on video hosts that casting
@@ -18,6 +19,28 @@ export function selfTapeHost(value: string): string | null {
 
 export const selfTapeUrlSchema = z.string().trim().max(500)
   .refine((v) => selfTapeHost(v) !== null, { message: 'Use an https link from YouTube, Vimeo or Google Drive' });
+
+export const WORK_TYPES = ['acting', 'modelling', 'voiceover', 'hosting', 'extras', 'kol'] as const;
+
+/** Talent profile editing (B10). Everything an organisation sees on the comp card. */
+export const talentProfileSchema = z.object({
+  displayName: z.string().trim().min(2).max(80),
+  playingAgeMin: z.number().int().min(16).max(80),
+  playingAgeMax: z.number().int().min(16).max(80),
+  heightCm: z.number().int().min(120).max(230).nullable(),
+  languages: z.array(z.string().trim().min(2).max(30)).min(1).max(8),
+  workTypes: z.array(z.enum(WORK_TYPES)).min(1).max(WORK_TYPES.length),
+  region: z.string().trim().min(2).max(40),
+  bio: z.string().trim().max(600).nullable(),
+  openToRepresentation: z.boolean(),
+}).superRefine((v, ctx) => {
+  if (v.playingAgeMin > v.playingAgeMax) ctx.addIssue({ code: 'custom', path: ['playingAgeMax'], message: 'The top of the range can’t be below the bottom' });
+  if (v.playingAgeMax - v.playingAgeMin > 15) ctx.addIssue({ code: 'custom', path: ['playingAgeMax'], message: 'Keep the playing age range within 15 years' });
+  const found = v.bio ? contactDetailsIn(v.bio) : null;
+  if (found) ctx.addIssue({ code: 'custom', path: ['bio'], message: `Your bio can’t include ${found}. People contact you through talented.` });
+  if (new Set(v.languages.map((l) => l.toLowerCase())).size !== v.languages.length) ctx.addIssue({ code: 'custom', path: ['languages'], message: 'Each language once' });
+});
+export type TalentProfileInput = z.infer<typeof talentProfileSchema>;
 
 export const talentSettingsSchema = z.object({
   /** Opt in to being found by verified agencies in Scout (F4). Off by default. */
@@ -38,7 +61,7 @@ export const verifyCodeSchema = z.object({
 export const talentSignUpSchema = z.object({
   name: z.string().trim().min(2).max(80),
   dateOfBirth: isoDate,
-  workTypes: z.array(z.enum(['acting', 'modelling', 'voiceover', 'hosting', 'extras', 'kol'])).min(1),
+  workTypes: z.array(z.enum(WORK_TYPES)).min(1),
   languages: z.array(z.string().min(2).max(30)).min(1),
   region: z.string().trim().min(2).max(40),
 });

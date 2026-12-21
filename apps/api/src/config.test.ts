@@ -10,6 +10,10 @@ const production = {
   DATABASE_URL: 'postgres://app@db.example.com/talented',
   RESEND_API_KEY: 're_test',
   CORS_ORIGINS: 'https://talented.sg,https://app.talented.sg',
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef',
+  R2_BUCKET: 'talented-media-prod',
+  R2_ACCESS_KEY_ID: 'key-id',
+  R2_SECRET_ACCESS_KEY: 'key-secret',
 };
 
 const refuses = (env: Record<string, string | undefined>, match: RegExp) => {
@@ -32,6 +36,15 @@ describe('configuration is secure by default (F1, F2)', () => {
     expect(c.dataDir).toBeUndefined();
     expect(c.email.provider).toBe('resend');
     expect(c.host).toBe('0.0.0.0');
+    expect(c.media.driver).toBe('r2');
+  });
+
+  it('keeps photos off the server’s own disk (B6)', () => {
+    refuses({ ...production, R2_BUCKET: undefined }, /needed together/);
+    refuses({ ...production, R2_ACCOUNT_ID: undefined, R2_BUCKET: undefined, R2_ACCESS_KEY_ID: undefined, R2_SECRET_ACCESS_KEY: undefined }, /photos never go on the server/);
+    refuses({ ...production, R2_ACCOUNT_ID: 'nope' }, /32-character/);
+    expect(loadConfig({ APP_ENV: 'test' }).media).toMatchObject({ driver: 'local', dir: undefined });
+    expect(loadConfig({ APP_ENV: 'local' }).media).toMatchObject({ driver: 'local', dir: '.data/media' });
   });
 
   for (const appEnv of ['staging', 'production']) {

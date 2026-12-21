@@ -5,12 +5,14 @@ import type { Config } from './config';
 import type { Db } from './db';
 import { orgs, sessions, users } from './db/schema';
 import { forbidden, HttpError, readToken } from './http';
+import type { MediaStore } from './media';
 import type { Services } from './services';
 
 export interface Ctx {
   db: Db;
   config: Config;
   services: Services;
+  media: MediaStore;
 }
 
 export type UserRow = typeof users.$inferSelect;

@@ -46,6 +46,14 @@ export interface Config {
   adminEmails: string[];
   /** data.gov.sg resource ids of the ACRA corporate entity tables; empty means the check is skipped. */
   acraResourceIds: string[];
+  /**
+   * Where photos are kept (B6). Servers use a private Cloudflare R2 bucket;
+   * local runs use a folder (or memory in tests), served by the API itself.
+   * Either way photos are only reachable through links signed for 10 minutes.
+   */
+  media:
+    | { driver: 'local'; dir?: string; publicApiUrl: string }
+    | { driver: 'r2'; accountId: string; bucket: string; accessKeyId: string; secretAccessKey: string };
 }
 
 export class ConfigError extends Error {
@@ -165,6 +173,20 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const acraResourceIds = (env.ACRA_RESOURCE_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (acraResourceIds.some((id) => !/^[A-Za-z0-9_-]{4,80}$/.test(id))) problems.push('ACRA_RESOURCE_IDS must be data.gov.sg resource ids.');
 
+  // ---- media ----
+  let media: Config['media'];
+  const r2 = { accountId: env.R2_ACCOUNT_ID, bucket: env.R2_BUCKET, accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY };
+  if (Object.values(r2).some(Boolean)) {
+    if (Object.values(r2).some((v) => !v)) problems.push('R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are needed together.');
+    else if (!/^[a-f0-9]{32}$/i.test(r2.accountId!)) problems.push('R2_ACCOUNT_ID must be the 32-character Cloudflare account id.');
+    else if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(r2.bucket!)) problems.push('R2_BUCKET must be a valid bucket name.');
+    media = { driver: 'r2', accountId: r2.accountId!, bucket: r2.bucket!, accessKeyId: r2.accessKeyId!, secretAccessKey: r2.secretAccessKey! };
+  } else {
+    if (server) problems.push('R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are required in staging and production: photos never go on the server’s own disk.');
+    if (env.MEDIA_DIR && server) problems.push('MEDIA_DIR is for local development only.');
+    media = { driver: 'local', dir: env.MEDIA_DIR ?? (appEnv === 'local' ? '.data/media' : undefined), publicApiUrl: env.PUBLIC_API_URL ?? `http://localhost:${port}` };
+  }
+
   if (problems.length) throw new ConfigError(problems);
 
   return {
@@ -185,5 +207,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     email,
     adminEmails,
     acraResourceIds,
+    media: media!,
   };
 }

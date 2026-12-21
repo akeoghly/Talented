@@ -542,8 +542,10 @@ describe('data rights (F14, F16, F18)', () => {
 
     await call(a.accessToken, 'POST', '/me/delete', { confirm: 'DELETE' });
     const { purgeDueAccounts } = await import('./routes/account');
-    expect(await purgeDueAccounts(handle.db, new Date(Date.now() + 13 * 86400_000))).toBe(0);
-    expect(await purgeDueAccounts(handle.db, new Date(Date.now() + 15 * 86400_000))).toBe(1);
+    const { createMediaStore } = await import('./media');
+    const media = createMediaStore(loadConfig({ APP_ENV: 'test' }));
+    expect(await purgeDueAccounts(handle.db, media, new Date(Date.now() + 13 * 86400_000))).toBe(0);
+    expect(await purgeDueAccounts(handle.db, media, new Date(Date.now() + 15 * 86400_000))).toBe(1);
     expect((await call(a.accessToken, 'GET', '/me')).statusCode).toBe(401);
     const res = await handle.db.execute(sql`select email, name, status, birth_year from users where email like 'deleted-%'`);
     const row = (Array.isArray(res) ? res : (res as { rows: Record<string, unknown>[] }).rows)[0]!;

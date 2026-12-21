@@ -8,6 +8,7 @@ import { applications, availability, castingRoles, castings, messages, orgs, pac
 import { forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, newToken, today } from '../ids';
 import { ensureRepresentationThread } from '../threads';
+import { headshotsFor, photosFor, type PhotoView } from '../photos';
 import { blockedAmong } from '../policy';
 import { DAY, enforce, HOUR } from '../ratelimit';
 
@@ -31,12 +32,13 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
       .innerJoin(talentProfiles, eq(talentProfiles.userId, applications.talentId))
       .where(and(eq(applications.agencyId, org.id), inArray(applications.status, [...ACTIVE])))
       .orderBy(desc(applications.createdAt));
+    const heads = await headshotsFor(ctx, org, rows.map((x) => x.p.userId));
     const needsReply = rows
       .filter(({ a, c }) => a.status === 'callback' || (a.source === 'direct' && a.status === 'sent' && c.postedByOrgId !== org.id))
       .map(({ a, r, c, p }) => ({
         applicationId: a.id,
         kind: a.status === 'callback' ? 'callback' : 'direct_application',
-        talent: { id: p.userId, name: p.displayName, tone: p.tone },
+        talent: { id: p.userId, name: p.displayName, tone: p.tone, photo: heads.get(p.userId) ?? null },
         castingId: c.id, castingTitle: c.title, roleName: r.name,
         createdAt: iso(a.createdAt),
       }));
@@ -69,11 +71,12 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     const active = ids.length ? await db.select({ a: applications, c: castings }).from(applications).innerJoin(castings, eq(castings.id, applications.castingId))
       .where(and(inArray(applications.talentId, ids), inArray(applications.status, [...ACTIVE]))) : [];
     const dates = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+    const rosterHeads = await headshotsFor(ctx, org, ids);
     const talent = rows.map(({ rep, p }) => {
       const mine = days.filter((d) => d.talentId === p.userId);
       const top = active.filter((x) => x.a.talentId === p.userId).sort((x, y) => ACTIVE.indexOf(y.a.status as never) - ACTIVE.indexOf(x.a.status as never))[0];
       return {
-        id: p.userId, name: p.displayName, tone: p.tone, divisions: rep.divisions,
+        id: p.userId, name: p.displayName, tone: p.tone, photo: rosterHeads.get(p.userId) ?? null, divisions: rep.divisions,
         week: dates.map((date) => mine.find((d) => d.date === date)?.state ?? null),
         calendarStale: mine.length === 0,
         status: top ? `${STATUS_LABEL[top.a.status]} · ${top.c.title}` : p.photoCount < 3 ? 'Profile needs photos' : !p.hasReel ? 'Profile missing a reel' : null,
@@ -96,6 +99,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
       .where(and(eq(applications.talentId, talentId), inArray(applications.status, [...ACTIVE, 'booked'])));
     return {
       profile: row.p,
+      photos: (await photosFor(ctx, org, [talentId])).get(talentId) ?? [],
       representation: { divisions: row.rep.divisions, directRule: row.rep.directRule, notes: row.rep.notes },
       calendar: Array.from({ length: 14 }, (_, i) => {
         const date = addDays(start, i);
@@ -138,7 +142,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
    * directory can't be scraped.
    */
   app.get('/agency/scout', async (req) => {
-    const { user } = await requireOrg(ctx, req, 'agency', { verified: true });
+    const { user, org } = await requireOrg(ctx, req, 'agency', { verified: true });
     await enforce(db, `scout:${user.id}`, 120, HOUR, 'That’s a lot of searches. Please wait a little and try again.');
     const q = parse(z.object({
       language: z.string().optional(),
@@ -154,12 +158,13 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     // Talent who blocked anyone at this agency (or were blocked by it) never show up.
     const blockedIds = await blockedAmong(ctx, user.id, scoutRows.map((p) => p.userId));
     const rows = scoutRows;
+    const scoutHeads = await headshotsFor(ctx, org, rows.map((p) => p.userId));
     return rows.filter((p) =>
       (!q.language || p.languages.includes(q.language)) &&
       (q.ageMin === undefined || p.playingAgeMax >= q.ageMin) &&
       (q.ageMax === undefined || p.playingAgeMin <= q.ageMax) &&
       (!q.workType || p.workTypes.includes(q.workType)),
-    ).filter((p) => !blockedIds.has(p.userId)).slice(0, 50).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
+    ).filter((p) => !blockedIds.has(p.userId)).slice(0, 50).map((p) => ({ id: p.userId, name: p.displayName, tone: p.tone, photo: scoutHeads.get(p.userId) ?? null, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, workTypes: p.workTypes, region: p.region, hasReel: p.hasReel }));
   });
 
   // ---------- packages ----------
@@ -192,6 +197,8 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     if (new Date(p.p.expiresAt).getTime() < Date.now()) throw new HttpError(410, 'expired', 'This package link has expired. Ask the agency for a new one.');
     const profiles = await db.select().from(talentProfiles).where(inArray(talentProfiles.userId, p.p.talentIds));
     const order = new Map(p.p.talentIds.map((id, i) => [id, i]));
+    // Photos only when the agency chose to share them, and only while it is verified.
+    const pkgPhotos = p.p.show.photos ? await photosFor(ctx, p.o, p.p.talentIds) : new Map<string, PhotoView[]>();
     return {
       title: p.p.title,
       agency: { name: p.o.name, verified: p.o.verification === 'verified' },
@@ -204,7 +211,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
         tone: t.tone,
         playingAge: `${t.playingAgeMin}–${t.playingAgeMax}`,
         ...(p.p.show.sizes ? { heightCm: t.heightCm, languages: t.languages } : {}),
-        ...(p.p.show.photos ? { photoCount: t.photoCount } : {}),
+        ...(p.p.show.photos ? { photoCount: t.photoCount, photos: (pkgPhotos.get(t.userId) ?? []).slice(0, 6).map(({ url, thumbUrl, width, height }) => ({ url, thumbUrl, width, height })) } : {}),
         ...(p.p.show.reels ? { hasReel: t.hasReel } : {}),
       })),
     };

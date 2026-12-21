@@ -2,12 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../audit';
+import type { MediaStore } from '../media';
+import { photoKey } from '../photos';
 import type { Ctx } from '../context';
 import { currentUser } from '../context';
 import type { Db } from '../db';
 import {
   applications, availability, blocks, messages, notifications, orgs, pushTokens, refreshTokens,
-  reports, representations, sessions, signInCodes, talentProfiles, threadReads, threads, users,
+  photos, reports, representations, sessions, signInCodes, talentProfiles, threadReads, threads, users,
 } from '../db/schema';
 import { HttpError, parse } from '../http';
 import { iso } from '../ids';
@@ -71,6 +73,9 @@ export async function exportFor(db: Db, userId: string) {
     },
     organisation: org ?? null,
     talentProfile: profile ?? null,
+    // The photos themselves are in the app (Profile › Edit profile); this lists what is stored.
+    photos: (await db.select().from(photos).where(eq(photos.userId, userId)).orderBy(photos.position))
+      .map((p) => ({ id: p.id, position: p.position, width: p.width, height: p.height, bytes: p.bytes, uploadedAt: iso(p.createdAt) })),
     representation: await db.select({ agency: orgs.name, divisions: representations.divisions, directRule: representations.directRule, status: representations.status })
       .from(representations).innerJoin(orgs, eq(orgs.id, representations.agencyId)).where(eq(representations.talentId, userId)),
     availability: await db.select({ date: availability.date, state: availability.state, note: availability.note }).from(availability).where(eq(availability.talentId, userId)),
@@ -98,12 +103,19 @@ export async function exportFor(db: Db, userId: string) {
  * tombstone ("Deleted account") so other people's conversations still read
  * sensibly; everything that identifies the person is removed.
  */
-export async function purgeDueAccounts(db: Db, now = new Date()): Promise<number> {
+export async function purgeDueAccounts(db: Db, media: MediaStore, now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - DELETION_GRACE_DAYS * DAY).toISOString();
   const due = await db.select({ id: users.id, email: users.email }).from(users)
     .where(and(isNotNull(users.deletionRequestedAt), lte(users.deletionRequestedAt, cutoff), isNull(users.deletedAt)));
   for (const u of due) {
+    // Photo files first: if storage fails, nothing else is touched and the next run tries again.
+    const shots = await db.select({ id: photos.id }).from(photos).where(eq(photos.userId, u.id));
+    for (const p of shots) {
+      await media.delete(photoKey(u.id, p.id, 'full'));
+      await media.delete(photoKey(u.id, p.id, 'thumb'));
+    }
     await db.transaction(async (tx) => {
+      await tx.delete(photos).where(eq(photos.userId, u.id));
       const sids = (await tx.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, u.id))).map((s) => s.id);
       if (sids.length) await tx.delete(refreshTokens).where(inArray(refreshTokens.sessionId, sids));
       await tx.delete(sessions).where(eq(sessions.userId, u.id));

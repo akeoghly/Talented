@@ -5,7 +5,8 @@ import { CalendarDays, ChevronRight, UserCog } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DeletionBanner } from '@/ui/account';
-import { Body, Divider, H1, H3, Label, Portrait, Row, Screen, Small } from '@/ui/kit';
+import { Body, Button, Divider, H1, H3, Label, Portrait, Row, Screen, Small } from '@/ui/kit';
+import { PhotoStrip } from '@/ui/photos';
 import { Verified } from '@/ui/cards';
 import { colors, type } from '@/ui/theme';
 
@@ -30,14 +31,17 @@ export default function Profile() {
         <H1>Profile</H1>
         <DeletionBanner />
         <Row gap={16}>
-          <Portrait tone={p?.tone ?? 0} size={{ w: 96, h: 120 }} radius={14} />
+          <Portrait tone={p?.tone ?? 0} uri={me?.photos[0]?.thumbUrl} size={{ w: 96, h: 120 }} radius={14} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={type.h2}>{p?.displayName ?? me?.user.name}</Text>
             <Small>Playing age {p?.playingAgeMin}–{p?.playingAgeMax}{p?.heightCm ? ` · ${p.heightCm} cm` : ''}</Small>
             <Small>{p?.languages.join(', ')}</Small>
             <Small>{p?.region}</Small>
+            <Button small kind="outline" title="Edit profile" onPress={() => router.push('/profile-edit')} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
           </View>
         </Row>
+        {(me?.photos.length ?? 0) > 1 ? <PhotoStrip photos={me!.photos} height={96} /> : null}
+        {p?.bio ? <Body style={{ color: colors.muted }}>{p.bio}</Body> : null}
         <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 6 }}>
           <Label>Representation</Label>
           {me?.representation ? (
@@ -61,7 +65,7 @@ export default function Profile() {
         <View>
           <Item icon={<CalendarDays size={22} color={colors.ink} strokeWidth={1.75} />} label="My calendar" sub="Keep it current so your agency can submit you" onPress={() => router.push('/calendar')} />
           <Divider />
-          <Item label="Photos and reel" sub={`${p?.photoCount ?? 0} photos${p?.hasReel ? ' · reel added' : ''} · upload coming soon`} />
+          <Item label="Photos" sub={(me?.photos.length ?? 0) === 0 ? 'Add photos so agencies and casting teams can see you' : `${me!.photos.length} photo${me!.photos.length === 1 ? '' : 's'} · first one is your headshot`} onPress={() => router.push('/profile-edit')} />
           <Divider />
           {others.map((r) => (
             <View key={r}><Item label={`Switch to ${r === 'agency' ? 'agency' : 'company'} account`} onPress={() => switchRole(r)} /><Divider /></View>

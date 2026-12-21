@@ -190,13 +190,14 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 ### 4.5 Photos, video and self-tapes
 
 - **At launch, images only.** Self-tapes stay as links from YouTube, Vimeo or Google Drive (F10) until video upload follows after launch.
-- **Uploads** go through the API with limits on type (JPEG, PNG, HEIC) and size (10 MB). The API:
-  1. Checks the file's magic bytes.
-  2. **Re-encodes** the image with `sharp`, which strips EXIF and GPS data and neutralises malformed files.
-  3. Stores the result in a **private** R2 bucket under a key the server chooses.
-- **Serving:** through signed links that expire within 10 minutes. Nothing is public. Photos are visible to verified organisations only.
+- **Uploads** go through the API with limits on type (JPEG, PNG, WebP) and size (12 MB). iPhone HEIC photos are converted to JPEG on the phone by the picker, because the server's image library can't decode HEIC. The API:
+  1. Lets the decoder decide what the file is (not its name or Content-Type), and refuses anything over 50 megapixels before decoding it (decompression bombs).
+  2. **Re-encodes** the image with `sharp`: turned upright from its EXIF orientation, resized (1600 px and a 480 px thumbnail), written as a fresh JPEG with **no metadata at all** (no GPS, camera serial or dates).
+  3. Stores the result in a **private** R2 bucket under a key the server chooses: `photos/<user>/<photo>/{full,thumb}.jpg`.
+- **Serving:** through signed links that expire within 10 minutes. Nothing is public. Photos are visible to the talent and to verified, unsuspended organisations, and only where that organisation already sees the person: its roster, Scout, applicants to its castings, and packages it chose to send with photos. Public casting pages never carry photos.
+- **Built in B6** (21 Dec): the above, tested in `photos.test.ts`, including a phone photo with GPS data coming out clean. Not built yet: the "nobody until I apply" setting and watermarks (after launch).
 - **Moderation:** reports go to your admin queue. Automated nudity detection isn't affordable on free tiers; the mitigations are verified-only visibility, report and block, and suspension. Add automated moderation after launch.
-- **Limits:** 6 photos per profile at launch.
+- **Limits:** 12 photos per profile, 40 uploads a day.
 
 ### 4.6 Messaging, trust and safety
 

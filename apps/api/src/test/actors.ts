@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
+import { createMediaStore, type MediaStore } from '../media';
 import { loadConfig } from '../config';
 import type { DbHandle } from '../db';
 import { testDb } from './db';
@@ -25,6 +26,7 @@ export interface Harness {
   /** Sign-in codes sent, keyed by email (admin codes as admin:<email>). */
   codes: Map<string, string>;
   app: FastifyInstance;
+  media: MediaStore;
   handle: DbHandle;
   routes: Array<{ method: string; url: string }>;
   token(actor: Actor): string | undefined;
@@ -44,8 +46,10 @@ export async function harness(): Promise<Harness> {
     async acraLookup(uen) { return uen === '202412345A' ? { found: true, entityName: 'TEST CO PTE. LTD.', entityStatus: 'Live Company' } : { found: false }; },
   };
   const routes: Array<{ method: string; url: string }> = [];
+  const config = loadConfig({ APP_ENV: 'test' });
+  const media = createMediaStore(config);
   const app = await buildApp({
-    db: handle.db, config: loadConfig({ APP_ENV: 'test' }), services,
+    db: handle.db, config, services, media,
     onRoute: (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD' && m !== 'OPTIONS') routes.push({ method: m, url: r.url }); },
   });
   let ip = 1;
@@ -59,7 +63,7 @@ export async function harness(): Promise<Harness> {
   for (const [actor, email] of Object.entries(EMAIL)) tokens.set(actor as Actor, await signIn(email));
   await handle.db.execute(sql`update users set status = 'suspended' where email = ${EMAIL.suspended}`);
   return {
-    app, handle, routes, codes,
+    app, handle, routes, codes, media,
     token: (a) => tokens.get(a),
     freshToken: async (a) => {
       if (a === 'anon' || a === 'suspended') return tokens.get(a);

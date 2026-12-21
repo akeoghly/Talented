@@ -3,15 +3,17 @@
 import { writeFileSync } from 'node:fs';
 
 const api = new URL(process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000').origin;
+// Photo links: R2 on servers (https://<account>.r2.cloudflarestorage.com); locally the API serves them.
+const media = process.env.EXPO_PUBLIC_MEDIA_ORIGIN ? new URL(process.env.EXPO_PUBLIC_MEDIA_ORIGIN).origin : api;
 const local = api.startsWith('http://localhost') || api.startsWith('http://127.0.0.1');
 
 const csp = [
   "default-src 'self'",
   "script-src 'self'", // the export has no inline scripts
   "style-src 'self' 'unsafe-inline'", // React Native Web writes its styles at run time
-  `img-src 'self' data: blob: ${api}`,
+  `img-src 'self' data: blob: ${[...new Set([api, media])].join(' ')}`,
   "font-src 'self' data:",
-  `connect-src 'self' ${api}`,
+  `connect-src 'self' ${api} blob: data:`, // the photo picker hands back a blob: or data: URL to read
   "media-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

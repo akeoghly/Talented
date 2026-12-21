@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -160,13 +160,21 @@ export function Pill({ text, tone = 'neutral' }: { text: string; tone?: 'neutral
   return <View style={[s.pill, { backgroundColor: bg }]}><Text style={[s.pillText, { color: fg }]}>{text}</Text></View>;
 }
 
-/** Tonal placeholder portrait until real photos are uploaded. */
-export function Portrait({ tone = 0, size = 48, radius, style }: { tone?: number; size?: number | { w: number; h: number }; radius?: number; style?: StyleProp<ViewStyle> }) {
+/** The person's headshot (a signed photo link), or a tonal placeholder when there's no photo or the viewer can't see it. */
+export function Portrait({ tone = 0, size = 48, radius, style, uri }: { tone?: number; size?: number | { w: number; h: number }; radius?: number; style?: StyleProp<ViewStyle>; uri?: string | null }) {
   const [bg, fg] = tones[tone % tones.length]!;
   const w = typeof size === 'number' ? size : size.w;
   const h = typeof size === 'number' ? size : size.h;
+  const frame = [{ width: w, height: h, borderRadius: radius ?? (typeof size === 'number' ? size / 2 : 12), overflow: 'hidden' as const, backgroundColor: bg }, style];
+  if (uri) {
+    return (
+      <View style={frame} accessibilityElementsHidden importantForAccessibility="no">
+        <Image source={{ uri }} style={{ width: w, height: h }} resizeMode="cover" />
+      </View>
+    );
+  }
   return (
-    <View style={[{ width: w, height: h, borderRadius: radius ?? (typeof size === 'number' ? size / 2 : 12), overflow: 'hidden' }, style]} accessibilityElementsHidden importantForAccessibility="no">
+    <View style={frame} accessibilityElementsHidden importantForAccessibility="no">
       <Svg width={w} height={h} viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice">
         <Rect x="0" y="0" width="100" height="100" fill={bg} />
         <Circle cx="50" cy="40" r="17" fill={fg} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PhotoStrip } from '@/ui/photos';
 import { api } from '@/lib/api';
 import type { RosterMember } from '@/lib/types';
 import { dayOfMonth, weekdayLetter } from '@/lib/format';
@@ -34,13 +35,15 @@ export default function RosterTalent() {
       <TopBar />
       <View style={{ gap: 20 }}>
         <Row gap={16}>
-          <Portrait tone={p.tone} size={{ w: 88, h: 110 }} radius={14} />
+          <Portrait tone={p.tone} uri={m.photos[0]?.thumbUrl} size={{ w: 88, h: 110 }} radius={14} />
           <View style={{ flex: 1, gap: 4 }}>
             <H1>{p.displayName}</H1>
             <Small>Playing {p.playingAgeMin}–{p.playingAgeMax}{p.heightCm ? ` · ${p.heightCm} cm` : ''}</Small>
             <Small>{p.languages.join(', ')}</Small>
           </View>
         </Row>
+        {m.photos.length > 1 ? <PhotoStrip photos={m.photos} /> : m.photos.length === 0 ? <Small>No photos yet.</Small> : null}
+        {p.bio ? <Small style={{ color: colors.ink }}>{p.bio}</Small> : null}
         <View style={{ gap: 8 }}>
           <Label>Next 14 days</Label>
           <Row gap={4}>

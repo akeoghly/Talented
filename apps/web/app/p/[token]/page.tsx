@@ -29,12 +29,25 @@ export default async function PackagePage({ params }: { params: Promise<{ token:
       <div className="talent-grid">
         {p.talent.map((t) => (
           <article key={t.id} className="talent-card">
-            <Portrait tone={t.tone} label={`Photo placeholder for ${t.name}`} />
+            {t.photos?.[0] ? (
+              <a href={t.photos[0].url} target="_blank" rel="noopener noreferrer" className="headshot">
+                <img src={t.photos[0].thumbUrl} alt={`${t.name}, headshot`} width={t.photos[0].width} height={t.photos[0].height} />
+              </a>
+            ) : <Portrait tone={t.tone} label={`No photo for ${t.name}`} />}
             <div className="info">
               <h3>{t.name}</h3>
               <span className="muted" style={{ fontSize: 15 }}>Playing age {t.playingAge}</span>
               {t.heightCm ? <span className="muted" style={{ fontSize: 15 }}>{t.heightCm} cm</span> : null}
               {t.languages?.length ? <span className="muted" style={{ fontSize: 15 }}>{t.languages.join(', ')}</span> : null}
+              {t.photos && t.photos.length > 1 ? (
+                <div className="more-photos">
+                  {t.photos.slice(1).map((ph, i) => (
+                    <a key={ph.thumbUrl} href={ph.url} target="_blank" rel="noopener noreferrer">
+                      <img src={ph.thumbUrl} alt={`${t.name}, photo ${i + 2}`} width={ph.width} height={ph.height} />
+                    </a>
+                  ))}
+                </div>
+              ) : null}
               {t.hasReel ? <span className="pill pill-violet" style={{ justifySelf: 'start', marginTop: 4 }}>Reel available</span> : null}
             </div>
           </article>

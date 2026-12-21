@@ -62,7 +62,7 @@ export default function NewPackage() {
             {i ? <Divider /> : null}
             <CheckRow checked={picked.includes(t.id)} label={t.name} sub={t.divisions.join(', ').toUpperCase()}
               onToggle={() => setPicked(picked.includes(t.id) ? picked.filter((x) => x !== t.id) : [...picked, t.id])}
-              right={<Portrait tone={t.tone} size={36} />} />
+              right={<Portrait tone={t.tone} uri={t.photo} size={36} />} />
           </View>
         ))}
       </View>

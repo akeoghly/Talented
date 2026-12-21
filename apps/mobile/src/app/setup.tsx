@@ -6,11 +6,8 @@ import { api } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
 import { Body, Button, Chip, Field, H1, Label, RadioCard, Screen, Small } from '@/ui/kit';
 import { colors } from '@/ui/theme';
+import { LANGS, toggle, WORK } from '@/lib/options';
 
-const WORK = [
-  ['acting', 'Acting'], ['modelling', 'Modelling'], ['voiceover', 'Voiceover'], ['hosting', 'Hosting'], ['extras', 'Extras'], ['kol', 'KOL'],
-] as const;
-const LANGS = ['English', 'Mandarin', 'Malay', 'Tamil', 'Cantonese', 'Hokkien'];
 
 export default function Setup() {
   const { me, refresh, switchRole, signOut } = useAuth();
@@ -25,7 +22,6 @@ export default function Setup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const submit = async () => {
     setBusy(true); setError(null);

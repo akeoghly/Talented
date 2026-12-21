@@ -55,6 +55,7 @@ function Routes() {
         <Stack.Screen name="(talent)" />
         <Stack.Screen name="apply/[roleId]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="calendar" />
+        <Stack.Screen name="profile-edit" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && role === 'agency'}>
         <Stack.Screen name="(agency)" />

@@ -221,6 +221,21 @@ export const rateLimits = pgTable('rate_limits', {
   resetAt: ts('reset_at').notNull(),
 });
 
+/**
+ * Talent photos (B6). The files live in private storage under
+ * photos/<userId>/<id>/{full,thumb}.jpg, re-encoded with no metadata.
+ * Position 0 is the headshot shown first.
+ */
+export const photos = pgTable('photos', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id),
+  position: integer('position').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  bytes: integer('bytes').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => [index('photos_user_idx').on(t.userId, t.position)]);
+
 /** A person who blocked another: neither can message the other (F12). */
 export const blocks = pgTable('blocks', {
   blockerId: text('blocker_id').notNull().references(() => users.id),

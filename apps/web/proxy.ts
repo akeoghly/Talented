@@ -8,12 +8,15 @@ import { NextResponse, type NextRequest } from 'next/server';
  * 'unsafe-inline' because React style attributes can't carry a nonce; CSS can't
  * run code. No plugins, no framing, forms post only to this site.
  */
+/** Where photo links point: R2 in production (MEDIA_ORIGIN), the API itself locally. */
+const MEDIA_ORIGIN = new URL(process.env.MEDIA_ORIGIN ?? process.env.API_URL ?? 'http://localhost:4000').origin;
+
 export function csp(nonce: string, dev = false) {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${MEDIA_ORIGIN}`,
     "font-src 'self'",
     `connect-src 'self'${dev ? ' ws:' : ''}`,
     "object-src 'none'",

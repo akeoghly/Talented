@@ -13,6 +13,8 @@ import { castingRoutes } from './routes/castings';
 import { messagingRoutes } from './routes/messaging';
 import { safetyRoutes } from './routes/safety';
 import { adminRoutes } from './routes/admin';
+import { profileRoutes } from './routes/profile';
+import { createMediaStore, type MediaStore } from './media';
 import { createServices, type Services } from './services';
 
 /**
@@ -56,7 +58,7 @@ function securityHeaders(app: FastifyInstance, config: Config) {
   });
 }
 
-export async function buildApp(opts: { db: Db; config: Config; services?: Services; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
+export async function buildApp(opts: { db: Db; config: Config; services?: Services; media?: MediaStore; logger?: boolean; onRoute?: (r: { method: string | string[]; url: string }) => void }) {
   const hops = opts.config.trustProxy;
   const app = Fastify({
     logger: opts.logger ? loggerOptions : false,
@@ -71,7 +73,7 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   });
   perIpLimit(app);
   securityHeaders(app, opts.config);
-  const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log) };
+  const ctx: Ctx = { db: opts.db, config: opts.config, services: opts.services ?? createServices(opts.db, opts.config, app.log), media: opts.media ?? createMediaStore(opts.config) };
   app.setErrorHandler((err, _req, reply) => sendError(err, reply));
   app.get('/health', async () => ({ ok: true }));
   authRoutes(app, ctx);
@@ -82,5 +84,6 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   messagingRoutes(app, ctx);
   safetyRoutes(app, ctx);
   adminRoutes(app, ctx);
+  profileRoutes(app, ctx);
   return app;
 }

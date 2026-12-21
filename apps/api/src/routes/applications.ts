@@ -11,6 +11,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, parse } from '../
 import { iso, newId, nowIso } from '../ids';
 import { ensureCastingThread, orgUserIds, postSystem } from '../threads';
 import { castingView, roleView } from './castings';
+import { photosFor, headshotsFor } from '../photos';
 import { assertCanReachOthers } from '../policy';
 
 export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -125,6 +126,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
       .where(eq(applications.castingId, id)).orderBy(desc(applications.createdAt));
     const roles = await db.select().from(castingRoles).where(eq(castingRoles.castingId, id));
     const convos = await db.select().from(threads).where(and(eq(threads.kind, 'casting'), eq(threads.castingId, id)));
+    const applicantPhotos = await photosFor(ctx, org, rows.map((x) => x.p.userId));
     return {
       casting: { ...castingView(c, org), clientName: c.clientName },
       roles: roles.map((r) => roleView(r, c)),
@@ -133,7 +135,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
         roleId: a.roleId,
         status: a.status,
         source: a.source,
-        talent: { id: p.userId, name: p.displayName, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, tone: p.tone, hasReel: p.hasReel },
+        talent: { id: p.userId, name: p.displayName, playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages, tone: p.tone, hasReel: p.hasReel, bio: p.bio, photos: applicantPhotos.get(p.userId) ?? [] },
         // Representation is shown so the casting team knows who negotiates.
         agency: agency ? { id: agency.id, name: agency.name } : null,
         hasSelfTape: !!a.selfTapeUrl,
@@ -190,12 +192,13 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
     const ids = rows.map((x) => x.p.userId);
     const days = ids.length ? await db.select().from(availability).where(inArray(availability.talentId, ids)) : [];
     const applied = ids.length ? await db.select().from(applications).where(and(eq(applications.roleId, id), inArray(applications.talentId, ids))) : [];
+    const roleHeads = await headshotsFor(ctx, org, ids);
     return rows.map(({ p }) => {
       const mine = days.filter((d) => d.talentId === p.userId);
       const app_ = applied.find((a) => a.talentId === p.userId);
       const fitsAge = p.playingAgeMin <= r.ageMax && p.playingAgeMax >= r.ageMin;
       return {
-        talentId: p.userId, name: p.displayName, tone: p.tone,
+        talentId: p.userId, name: p.displayName, tone: p.tone, photo: roleHeads.get(p.userId) ?? null,
         playingAgeMin: p.playingAgeMin, playingAgeMax: p.playingAgeMax, heightCm: p.heightCm, languages: p.languages,
         fitsAge,
         clashes: clashes(r.shootDates, mine),

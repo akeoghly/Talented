@@ -60,7 +60,7 @@ export default function Submit() {
                 sub={`Playing ${t.playingAgeMin}–${t.playingAgeMax}${t.heightCm ? ` · ${t.heightCm} cm` : ''}${t.fitsAge ? '' : ' · outside age range'}`}
                 right={
                   <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    <Portrait tone={t.tone} size={36} />
+                    <Portrait tone={t.tone} uri={t.photo} size={36} />
                     {already ? <Pill text="Already in" /> : t.clashes.length ? <Pill text="Booked" tone="ink" /> : t.holds.length ? <Pill text="On hold" tone="coral" /> : null}
                   </View>
                 }

@@ -59,7 +59,7 @@ export default function Roster() {
         renderItem={({ item: t }) => (
           <Pressable onPress={() => router.push(`/talent/${t.id}`)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10 }} accessibilityRole="button">
             <Row gap={10} style={{ width: 140 }}>
-              <Portrait tone={t.tone} size={36} />
+              <Portrait tone={t.tone} uri={t.photo} size={36} />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyMedium} numberOfLines={1}>{t.name.split(' ')[0]}</Text>
                 <Small numberOfLines={1}>{t.status ?? (t.calendarStale ? 'Calendar empty' : ' ')}</Small>

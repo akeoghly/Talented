@@ -50,6 +50,13 @@
       "when": 1797818627796,
       "tag": "0006_uen_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797819604390,
+      "tag": "0007_photos",
+      "breakpoints": true
     }
   ]
 }

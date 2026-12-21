@@ -44,6 +44,13 @@ const CASES: Case[] = [
   { method: 'POST', route: '/orgs', body: {}, allow: SIGNED },
   { method: 'POST', route: '/me/push-token', body: {}, allow: SIGNED },
   { method: 'PATCH', route: '/me/talent/settings', body: {}, allow: TALENT },
+  { method: 'PATCH', route: '/me/talent/profile', body: {}, allow: TALENT },
+  { method: 'GET', route: '/me/photos', allow: TALENT },
+  { method: 'POST', route: '/me/photos', body: {}, allow: TALENT },
+  { method: 'PUT', route: '/me/photos/order', body: {}, allow: TALENT },
+  { method: 'DELETE', route: '/me/photos/:id', url: '/me/photos/ph_0000000000000000', allow: [], why: 'only your own photos, and unknown ones are 404' },
+  // Photo files: only through a valid signed link (photos.test.ts), never by guessing the path.
+  { method: 'GET', route: '/media/*', url: '/media/photos/u_daniel/ph_0000000000000000/full.jpg?e=9999999999&s=forged', allow: [], why: 'forged links are 404' },
   { method: 'GET', route: '/me/availability', allow: TALENT },
   { method: 'PUT', route: '/me/availability', body: {}, allow: TALENT },
   { method: 'GET', route: '/me/applications', allow: TALENT },

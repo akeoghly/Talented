@@ -11,6 +11,7 @@ import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey }
 import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
 import { checkAcra } from './admin';
 import { newId, today } from '../ids';
+import { photosOf } from '../photos';
 import { clearSessionCookie, deliverSession, isWebClient, refreshCookie } from '../webSession';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -172,6 +173,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     return {
       user: { id: user.id, email: user.email, name: user.name, roles: user.roles, deletionRequestedAt: user.deletionRequestedAt ? new Date(user.deletionRequestedAt).toISOString() : null },
       profile: profile ?? null,
+      photos: profile ? (await photosOf(ctx, [user.id])).get(user.id) ?? [] : [],
       org: org ? { id: org.id, kind: org.kind, name: org.name, verification: org.verification } : null,
       representation: reps.find((r) => r.status === 'active') ?? null,
     };

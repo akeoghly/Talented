@@ -52,7 +52,7 @@ export default function Today() {
               <View key={n.applicationId}>
                 {i ? <Divider style={{ marginLeft: 76 }} /> : null}
                 <Pressable onPress={() => router.push(`/talent/${n.talent.id}`)} style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center' }} accessibilityRole="button">
-                  <Portrait tone={n.talent.tone} size={44} />
+                  <Portrait tone={n.talent.tone} uri={n.talent.photo} size={44} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={type.bodyMedium}>{n.talent.name}</Text>
                     <Small numberOfLines={1}>{n.roleName} · {n.castingTitle}</Small>

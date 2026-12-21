@@ -39,7 +39,7 @@ export default function Scout() {
         ItemSeparatorComponent={() => <Divider style={{ marginLeft: 92 }} />}
         renderItem={({ item: t }) => (
           <Row gap={14} style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
-            <Portrait tone={t.tone} size={{ w: 58, h: 72 }} radius={10} />
+            <Portrait tone={t.tone} uri={t.photo} size={{ w: 58, h: 72 }} radius={10} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={type.h3}>{t.name}</Text>
               <Small>Playing {t.playingAgeMin}–{t.playingAgeMax}{t.heightCm ? ` · ${t.heightCm} cm` : ''} · {t.region}</Small>

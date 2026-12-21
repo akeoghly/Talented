@@ -115,7 +115,7 @@ flowchart TD
 
 ## Phase B: Production on free tiers (24 Dec – 3 Jan)
 
-**Status (21 Dec):** B5, B7, B8 and B9 are built and tested (157 API tests, on PGlite and Postgres 16), and F6, F11–F16 and F18 are fixed. Still to build: B6 and B10 (photos, profile editing), then B1–B4 and B11–B14 (infrastructure, email, EAS, monitoring, backups, legal pages, brand).
+**Status (21 Dec):** B5–B10 are built and tested (179 API tests on PGlite and Postgres 16, 31 core tests), and F6, F11–F16 and F18 are fixed. Still to build: B1–B4 and B11–B14 (infrastructure, email, EAS, monitoring, backups, legal pages, brand).
 
 ### B0. Accounts and registrations (you, starting this week)
 

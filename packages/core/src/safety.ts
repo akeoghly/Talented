@@ -21,3 +21,16 @@ export function screenMessage(body: string): ScreenResult {
   for (const { reason, re } of PATTERNS) if (re.test(body)) reasons.add(reason);
   return { hold: reasons.size > 0, reasons: [...reasons] };
 }
+
+/**
+ * Contact details in a public profile text (bio). Profiles are seen by
+ * organisations; contact goes through talented's messaging, where screening and
+ * blocking work, so a bio can't carry a phone number, email, handle or link.
+ */
+export function contactDetailsIn(text: string): string | null {
+  if (/[\w.+-]+@[\w-]+\.[\w.]+/.test(text)) return 'an email address';
+  if (/(\+?65[\s-]?)?\b[689]\d{3}[\s-]?\d{4}\b/.test(text)) return 'a phone number';
+  if (/\b(https?:\/\/|www\.)|\b[a-z0-9-]+\.(com|sg|net|org|io|me|co)\b/i.test(text)) return 'a link';
+  if (/(^|\s)@[a-z0-9_.]{2,}/i.test(text) || /\b(whatsapp|telegram|insta(gram)?|tiktok|wechat|line id)\b/i.test(text)) return 'a social or messaging handle';
+  return null;
+}

@@ -1,12 +1,16 @@
 /** Shapes the API returns (see apps/api/src/routes). */
 import type { ApplicationMode, ApplicationStatus, Category, Role, UsageTerms } from '@talented/core';
 
+/** A photo link signed for 10 minutes (B6). */
+export interface Photo { id: string; url: string; thumbUrl: string; width: number; height: number }
+
 export interface Me {
   user: { id: string; email: string; name: string; roles: Role[]; deletionRequestedAt: string | null };
   profile: null | {
     userId: string; displayName: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null;
     languages: string[]; workTypes: string[]; region: string; bio: string | null; photoCount: number; hasReel: boolean; tone: number; openToRepresentation: boolean;
   };
+  photos: Photo[];
   org: null | { id: string; kind: 'agency' | 'company'; name: string; verification: string };
   representation: null | { agencyId: string; agencyName: string; directRule: string };
 }
@@ -60,34 +64,35 @@ export interface OrgCasting extends CastingView {
 
 export interface Applicant {
   id: string; roleId: string; status: ApplicationStatus; source: 'direct' | 'agency_submission';
-  talent: { id: string; name: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null; languages: string[]; tone: number; hasReel: boolean };
+  talent: { id: string; name: string; playingAgeMin: number; playingAgeMax: number; heightCm: number | null; languages: string[]; tone: number; hasReel: boolean; bio: string | null; photos: Photo[] };
   agency: { id: string; name: string } | null; hasSelfTape: boolean; selfTape: { url: string; host: string | null } | null; answer: string | null; threadId: string | null; createdAt: string;
 }
 
 export interface RosterWeek {
   from: string; to: string; dates: string[]; staleCount: number;
-  talent: Array<{ id: string; name: string; tone: number; divisions: Category[]; week: Array<'booked' | 'hold' | 'free' | null>; calendarStale: boolean; status: string | null }>;
+  talent: Array<{ id: string; name: string; tone: number; photo: string | null; divisions: Category[]; week: Array<'booked' | 'hold' | 'free' | null>; calendarStale: boolean; status: string | null }>;
 }
 
 export interface AgencyToday {
   agency: { id: string; name: string };
-  needsReply: Array<{ applicationId: string; kind: 'callback' | 'direct_application'; talent: { id: string; name: string; tone: number }; castingId: string; castingTitle: string; roleName: string; createdAt: string }>;
+  needsReply: Array<{ applicationId: string; kind: 'callback' | 'direct_application'; talent: { id: string; name: string; tone: number; photo: string | null }; castingId: string; castingTitle: string; roleName: string; createdAt: string }>;
   inProgress: number;
   newCastings: Array<{ id: string; title: string; posterName: string; closesAt: string; roles: Array<{ id: string; name: string }> }>;
 }
 
 export interface RosterForRole {
-  talentId: string; name: string; tone: number; playingAgeMin: number; playingAgeMax: number; heightCm: number | null; languages: string[];
+  talentId: string; name: string; tone: number; photo: string | null; playingAgeMin: number; playingAgeMax: number; heightCm: number | null; languages: string[];
   fitsAge: boolean; clashes: string[]; holds: string[]; application: null | { status: ApplicationStatus; source: string };
 }
 
 export interface ScoutResult {
-  id: string; name: string; tone: number; playingAgeMin: number; playingAgeMax: number; heightCm: number | null;
+  id: string; name: string; tone: number; photo: string | null; playingAgeMin: number; playingAgeMax: number; heightCm: number | null;
   languages: string[]; workTypes: string[]; region: string; hasReel: boolean;
 }
 
 export interface RosterMember {
   profile: NonNullable<Me['profile']>;
+  photos: Photo[];
   representation: { divisions: Category[]; directRule: string; notes: string | null };
   calendar: Array<{ date: string; state: 'booked' | 'hold' | 'free' | null; note: string | null }>;
   inProgress: Array<{ id: string; status: ApplicationStatus; statusLabel: string; castingTitle: string; roleName: string; source: string }>;
