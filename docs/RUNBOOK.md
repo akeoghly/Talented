@@ -378,6 +378,66 @@ The code is ready; it stays silent until you give it somewhere to send reports. 
 
 **Tuning:** the spike thresholds are set well above launch traffic. If an alert fires for normal growth, raise that number in `SPIKES` (`apps/api/src/monitoring.ts`) and deploy.
 
+
+## Step 11. Backups and the restore drill (B12)
+
+Two layers protect the production database:
+
+| | Neon's restore window | Nightly backup |
+|---|---|---|
+| What | Point-in-time restore inside Neon | `pg_dump`, encrypted with **age**, in the private bucket `talented-backups-production` |
+| How far back | 6 hours (`neon_history_retention_seconds`; the free plan's limit) | 30 days, one per night |
+| Use it when | A mistake in the last few hours | Anything older, or Neon itself is lost |
+| Who can read it | Anyone with Neon access | Only someone holding your age private key |
+
+The backup job (`.github/workflows/backup.yml`, 02:17 Singapore time) reads the database as `talented_backup`, which can only read. It streams the dump straight into age, so no unencrypted copy is ever written. Its R2 key can write to the backup bucket and nothing else, and the bucket lock stops even that key deleting or replacing a backup for 14 days.
+
+**Set up**
+
+1. Make the key pair on your own computer, with age installed (`brew install age`, or your system's package manager):
+   ```bash
+   age-keygen -o talented-backup-key.txt
+   ```
+   Save the **whole file** in your password manager as "talented backup key", then delete the file. Without it no backup can be opened, by you or anyone else. Copy the `age1…` public key it printed.
+2. Apply Terraform (backups are on for production), then:
+   ```bash
+   terraform output backup_service_account
+   ```
+3. In GitHub, **Settings → Environments → New environment** `production-backup`:
+   - Deployment branches: **main** only. No required reviewers (the schedule must be able to run it).
+   - Variables: `GCP_WIF_PROVIDER` and `GCP_PROJECT` (the same values as the `production` environment), `GCP_BACKUP_SA` (the output above), `AGE_RECIPIENT` (the `age1…` public key).
+   - No secrets.
+4. **Actions → Backup → Run workflow.** Then check the file appears in Cloudflare under R2 → `talented-backups-production`.
+5. Failure alerts: GitHub emails you when a scheduled run fails (Settings → Notifications → Actions). GitHub pauses scheduled workflows after 60 days without commits; if that happens, re-enable it on the Actions tab.
+
+**Restore drill** (before launch, then every 3 months, and the steps for a real restore)
+
+1. In Cloudflare, **R2 → Manage API tokens → Create**: Object Read only, bucket `talented-backups-production`, expiring in 1 day.
+2. In Neon (production project), **Databases → New database** `restore_drill`, owned by `talented_owner`. Copy its connection string.
+3. Recreate the key file from your password manager as `~/.config/talented/backup-key.txt`, then:
+   ```bash
+   export R2_ACCOUNT_ID=YOUR_ACCOUNT_ID AWS_ACCESS_KEY_ID=TOKEN_ID AWS_SECRET_ACCESS_KEY=TOKEN_SECRET
+   ```
+   ```bash
+   aws s3 ls s3://talented-backups-production --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+   ```
+   ```bash
+   time scripts/restore-backup.sh s3://talented-backups-production/NEWEST_FILE "postgresql://…/restore_drill?sslmode=verify-full&sslrootcert=system"
+   ```
+4. Compare the row counts it prints with production's, from Neon's SQL editor (`select count(*) from users;` and so on). Add a line to the log below.
+5. Drop `restore_drill`, delete the key file and the R2 token.
+
+For a **real restore**, restore into a new database the same way, check it, then point the API at it (the database name in `local.app_database_url`, `infra/modules/environment/database.tf`), apply and redeploy. Re-run the migration job first so the app role gets its grants.
+
+If the private key is ever lost or exposed: make a new pair, update `AGE_RECIPIENT`, and run the backup by hand. Backups made with the old key expire within 30 days.
+
+**Drill log**
+
+| Date | Where | Database | Backup (encrypted) | Restore time | Result |
+|---|---|---|---|---|---|
+| 21 Dec 2026 | Local Postgres 16, S3 stand-in, by Claude | 75 MB: demo data plus 200,000 messages, 100,000 audit entries, 50,000 notifications | 1.8 MB | 1.8 s | All 26 tables identical by checksum; the audit log trigger restored; migrations had nothing to apply. A wrong key and a non-empty target were both refused with nothing written. |
+| | Production (Neon), by you | | | | |
+
 ---
 
 ## Free-tier limits (check each when you set up)
@@ -400,6 +460,7 @@ These are the limits as I understand them. Providers change them, so check each 
 | Firebase Cloud Messaging | Free | Android push |
 | Sentry | 5,000 errors a month, 1 user, 30 days' history | Server and app errors, spike alerts |
 | UptimeRobot | 50 monitors, checked every 5 minutes | 3 monitors |
+| GitHub Actions | Free minutes for private repositories; unlimited for public | Nightly backup, about 1 minute |
 
 **Watch these first:**
 - Resend's 100 emails a day. Each sign-in is one email.
@@ -416,6 +477,8 @@ Both will need a paid plan, or a second provider, before real traffic arrives.
 | Sign-in pepper | Only if leaked | Run `terraform apply -replace=module.production.random_password.pepper`, then redeploy. Live sign-in codes and "This wasn't me" links stop working, which is acceptable. |
 | Resend key | When someone's access ends | 1. Create a new key in Resend. 2. Update `TF_VAR_resend_api_key_*`. 3. Run `terraform apply`, then redeploy. 4. Delete the old key. |
 | R2 key | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.r2`, then redeploy. |
+| Backup R2 key or database role | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.backup[0]` (or reset `talented_backup`'s password in Neon, then `terraform apply -refresh-only` and `terraform apply`). The next backup picks it up. |
+| Backup age key | If lost or leaked | See step 11. |
 | Edge secret | If leaked | Run `terraform apply -replace=module.production.random_password.edge`, then redeploy. |
 | Pages deploy token | If leaked | Run `terraform apply -replace=cloudflare_account_token.pages_deploy`, then update the GitHub secret. |
 

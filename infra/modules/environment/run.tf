@@ -187,6 +187,13 @@ resource "google_cloud_run_v2_job" "migrate" {
           name  = "APP_DB_ROLE"
           value = neon_role.app.name
         }
+        dynamic "env" {
+          for_each = var.backups_enabled ? [neon_role.backup[0].name] : []
+          content {
+            name  = "BACKUP_DB_ROLE"
+            value = env.value
+          }
+        }
         env {
           name = "DATABASE_URL"
           value_source {

@@ -9,6 +9,9 @@
  *   - audit_log: insert and select only, so even a compromised API can't rewrite
  *     history (the append-only trigger is a second lock; SECURITY.md §4.11)
  *
+ * When backups run (B12), the backup role (BACKUP_DB_ROLE) gets read access and
+ * nothing else, so a leaked backup credential can't change data.
+ *
  * The API itself never migrates on a server (config.migrateOnStart is false there).
  */
 import postgres from 'postgres';
@@ -32,11 +35,24 @@ export async function grantAppRole(sql: postgres.Sql, role: string) {
   await sql`revoke all on all tables in schema drizzle from ${r}`.catch(() => undefined);
 }
 
-export async function runMigrations(url: string, opts: { tls: boolean; appRole?: string }) {
+/** Read-only access for the nightly pg_dump: every table and sequence, including Drizzle's record of migrations. */
+export async function grantBackupRole(sql: postgres.Sql, role: string) {
+  if (!ROLE.test(role)) throw new Error('BACKUP_DB_ROLE must be a plain lower-case Postgres role name.');
+  const r = sql(role);
+  for (const schema of ['public', 'drizzle']) {
+    const s = sql(schema);
+    await sql`grant usage on schema ${s} to ${r}`;
+    await sql`grant select on all tables in schema ${s} to ${r}`;
+    await sql`grant select on all sequences in schema ${s} to ${r}`;
+  }
+}
+
+export async function runMigrations(url: string, opts: { tls: boolean; appRole?: string; backupRole?: string }) {
   const sql = postgres(url, { max: 1, ssl: opts.tls ? 'verify-full' : false, onnotice: () => undefined });
   try {
     await migrate(drizzle(sql), { migrationsFolder });
     if (opts.appRole) await grantAppRole(sql, opts.appRole);
+    if (opts.backupRole) await grantBackupRole(sql, opts.backupRole);
   } finally {
     await sql.end();
   }
@@ -55,6 +71,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.error('APP_DB_ROLE is required in staging and production, so the API runs without DDL rights.');
     process.exit(1);
   }
-  await runMigrations(url, { tls: server, appRole });
-  console.log(JSON.stringify({ migrated: true, grantedTo: appRole ?? null }));
+  const backupRole = process.env.BACKUP_DB_ROLE || undefined;
+  await runMigrations(url, { tls: server, appRole, backupRole });
+  console.log(JSON.stringify({ migrated: true, grantedTo: appRole ?? null, readOnly: backupRole ?? null }));
 }

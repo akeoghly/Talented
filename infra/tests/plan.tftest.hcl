@@ -80,8 +80,8 @@ run "keyless_deploys_are_limited_to_repo_environment_and_main" {
   command = apply
 
   assert {
-    condition     = module.production.wif_condition == "assertion.repository_id == '123456789' && assertion.environment == 'production' && assertion.ref == 'refs/heads/main'"
-    error_message = "Production deploys must come only from this repository's production environment on main."
+    condition     = module.production.wif_condition == "assertion.repository_id == '123456789' && assertion.environment in ['production', 'production-backup'] && assertion.ref == 'refs/heads/main'"
+    error_message = "Production credentials must come only from this repository's production (or production-backup) environment on main."
   }
   assert {
     condition     = module.staging.wif_condition == "assertion.repository_id == '123456789' && assertion.environment == 'staging' && assertion.ref == 'refs/heads/main'"
@@ -174,4 +174,29 @@ run "refuses_a_dsn_that_is_not_sentry" {
   }
 
   expect_failures = [var.sentry_dsn]
+}
+
+run "production_backs_up_with_its_own_narrow_identity" {
+  command = apply
+
+  assert {
+    condition     = module.production.backup_bucket == "talented-backups-production" && module.staging.backup_bucket == null
+    error_message = "Only production has a backup bucket."
+  }
+  assert {
+    condition     = module.production.backup_secret_keys == "BACKUP_DATABASE_URL,R2_ACCESS_KEY_ID,R2_ACCOUNT_ID,R2_BUCKET,R2_SECRET_ACCESS_KEY"
+    error_message = "The backup secret must hold exactly the read-only database URL and the backup bucket's key."
+  }
+  assert {
+    condition     = strcontains(module.production.wif_condition, "assertion.environment in ['production', 'production-backup']") && strcontains(module.staging.wif_condition, "assertion.environment == 'staging'")
+    error_message = "Only production's backup environment is added to the trust condition."
+  }
+  assert {
+    condition     = contains(module.production.migrate_env_names, "BACKUP_DB_ROLE") && !contains(module.staging.migrate_env_names, "BACKUP_DB_ROLE")
+    error_message = "Migrations must grant the backup role read access where backups run."
+  }
+  assert {
+    condition     = one(module.production.backup_wif_members) == "principalSet://iam.googleapis.com/${module.production.wif_pool_name}/attribute.environment/production-backup"
+    error_message = "Only the production-backup environment may act as the backup identity."
+  }
 }

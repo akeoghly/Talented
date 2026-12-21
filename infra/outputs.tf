@@ -19,3 +19,12 @@ output "domain_mappings" {
     production = module.production.domain_mappings
   }
 }
+
+output "backup_service_account" {
+  description = "GCP_BACKUP_SA for the production-backup GitHub environment (RUNBOOK step 11)."
+  value       = module.production.backup_service_account
+}
+
+output "backup_bucket" {
+  value = module.production.backup_bucket
+}

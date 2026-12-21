@@ -54,10 +54,11 @@ resource "google_iam_workload_identity_pool_provider" "github" {
   }
 
   # Only jobs of this repository that run in this GitHub environment (production
-  # needs your approval there) and from the main branch's deploy workflow.
+  # needs your approval there), or its backup environment, from the main branch.
+  # Each environment can only act as its own service account (deployer_wif, backup_wif).
   attribute_condition = join(" && ", [
     "assertion.repository_id == '${var.github_repository_id}'",
-    "assertion.environment == '${var.env}'",
+    var.backups_enabled ? "assertion.environment in ['${var.env}', '${var.env}-backup']" : "assertion.environment == '${var.env}'",
     "assertion.ref == 'refs/heads/main'",
   ])
 

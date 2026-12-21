@@ -47,6 +47,31 @@ output "api_env" {
   value = local.api_env
 }
 
+output "backup_service_account" {
+  description = "Set as the GCP_BACKUP_SA variable of the production-backup GitHub environment."
+  value       = var.backups_enabled ? google_service_account.backup[0].email : null
+}
+
+output "backup_bucket" {
+  value = var.backups_enabled ? cloudflare_r2_bucket.backups[0].name : null
+}
+
+output "backup_secret_keys" {
+  value = join(",", sort(keys(local.backup_secrets)))
+}
+
+output "migrate_env_names" {
+  value = [for e in google_cloud_run_v2_job.migrate.template[0].template[0].containers[0].env : e.name]
+}
+
+output "backup_wif_members" {
+  value = [for m in google_service_account_iam_member.backup_wif : m.member]
+}
+
+output "wif_pool_name" {
+  value = google_iam_workload_identity_pool.github.name
+}
+
 output "web_env_names" {
   value = [for e in google_cloud_run_v2_service.web.template[0].containers[0].env : e.name]
 }

@@ -44,6 +44,7 @@ module "production" {
   edge_enabled          = var.edge_enabled.production
   push_enabled          = var.push_enabled.production
   sentry_dsn            = var.sentry_dsn.production
+  backups_enabled       = true
   admin_emails          = var.admin_emails
   mail_from             = "talented <hello@${var.domain}>"
   resend_api_key        = var.resend_api_key_production

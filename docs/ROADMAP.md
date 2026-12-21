@@ -115,7 +115,20 @@ flowchart TD
 
 ## Phase B: Production on free tiers (24 Dec – 3 Jan)
 
-**Status (21 Dec):** B1–B10 are built and tested (190 API tests on PGlite and Postgres 16, 31 core tests, 5 mocked Terraform tests), and F6, F11–F16 and F18 are fixed. B1–B4 are written as code and checked here, but they need your accounts to apply: follow [RUNBOOK.md](RUNBOOK.md). Still to build: B11–B14 (monitoring, backups, legal pages, brand).
+**Status (21 Dec):** all of B1–B14 are built and tested: 196 API tests on PGlite and Postgres 16, 35 core tests, 8 mocked Terraform tests, and a timed restore drill. F6, F11–F16 and F18 are fixed. B1–B4, B11 and B12 are written as code and checked here, but they need your accounts to apply: follow [RUNBOOK.md](RUNBOOK.md) steps 1–11.
+
+**Still to do for gate G2 (you):**
+- Apply the infrastructure (RUNBOOK steps 1–9), then monitoring (step 10) and backups (step 11). The gate checks are the test alert reaching your phone and your own restore drill on Neon.
+- Fill in Maak's registered name, company number and registered office in `apps/web/lib/company.ts`. The legal pages say "to be added" until then.
+- Read the legal pages (`/terms`, `/privacy`, `/guidelines`, `/no-fees`). They are drafts from public PDPC and ICO guidance, **not legal advice**. Points a lawyer should confirm: Singapore law and courts in the terms, the business liability cap, the retention periods, and whether the ICO fee applies.
+- When you sign up to UptimeRobot, check its free plan allows a business site (RUNBOOK step 10).
+
+**Later, with a date:** the privacy notice promises that applications are anonymised, and messages and held content deleted, 24 months on. The first data reaches that age in January 2029; the jobs must exist before then. It's E6 in Phase E.
+
+**What changed from the plan in B11–B14:**
+- **Sentry in the EU (Germany), and three layers of privacy.** Sentry's own data collection is off, our scrubber (`packages/core/src/scrub.ts`) cleans every event, and Sentry's server-side scrubbing is on. Spike alerts count events per hour in Postgres and send one alert per hour when a threshold is passed.
+- **Backups are locked for 14 days.** The backup job's key can write but not delete or overwrite inside that window, so a leaked key can't destroy recent backups.
+- **Store screenshots use the demo data,** so faces are placeholders. Retake them with `scripts/store-screenshots.cjs` once design partners have real photos (with their permission).
 
 **What changed from the plan in B1–B4:**
 - **No over-the-air app updates.** Expo signs them only on its paid plans, and SECURITY §4.10 requires signed updates. Fixes ship as store builds instead.
@@ -196,11 +209,12 @@ You approve before any design partner signs in.
 
 | ID | Task | Who | Done when |
 |---|---|---|---|
-| E1 | Two weeks of daily checks: crashes, errors, support, the held-message queue; fixes through signed over-the-air updates | You, Claude | Error levels back to normal |
+| E1 | Two weeks of daily checks: crashes, errors, support, the held-message queue; fixes through store builds (no over-the-air updates; see Phase B) | You, Claude | Error levels back to normal |
 | E2 | Second restore test; first rotation of the signing keys and database password; review who has access to every account | Claude, you | Done and logged |
 | E3 | The top 10 fixes and polish items from partner feedback | Claude | Shipped |
 | E4 | Runbooks and docs: deploy, restore, rotate keys, incident response, moderation guide, and how to onboard a new engineer later | Claude | Written in the repository |
 | E5 | Close report against PLAN §14 and the after-launch plan | Claude drafts, you approve | Shared |
+| E6 | **Retention jobs for 24-month data:** anonymise applications 24 months after the casting closes; delete messages 24 months after a conversation's last message, and held or reported content 24 months after the decision (privacy notice, SECURITY §5). Needed before January 2029 | Claude | Jobs in the nightly sweep, with tests |
 
 **Gate G4 (project close):**
 - No open High findings.
