@@ -103,7 +103,7 @@ jobs:
       - name: API image refuses an unsafe configuration
         run: |
           out=$(docker run --rm -e APP_ENV=production talented-api 2>&1 || true)
-          echo "$out" | grep -q "refused to start because its configuration"
+          grep -q "refused to start because its configuration" <<< "$out"
 
   audit:
     name: Dependency audit

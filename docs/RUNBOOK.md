@@ -441,6 +441,33 @@ If the private key is ever lost or exposed: make a new pair, update `AGE_RECIPIE
 
 ---
 
+## Step 12. Android APK releases from GitHub
+
+The **Release APK** workflow (`.github/workflows/release.yml`) builds the Android app as an APK on GitHub's runners, for testers and direct downloads. Play Store builds still go through EAS (step 8).
+
+- **Run it by hand** (Actions → Release APK → Run workflow): pick `preview` (staging servers) or `production`. The APK and its `.sha256` file are kept with the run for 30 days.
+- **Tag a release**: set `expo.version` in `apps/mobile/app.json`, commit, then push the tag `v<version>` (for example `v0.1.0`). The workflow builds a production APK and attaches it to a **draft** GitHub Release; check it, then publish.
+
+Each build's version code is 1000 plus the workflow's run number. The servers come from the matching profile in `apps/mobile/eas.json`.
+
+### The release key (once)
+
+1. On your computer, make the key. Keep the password in your password manager:
+   ```bash
+   keytool -genkeypair -v -storetype PKCS12 -keystore talented-release.keystore -alias talented -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=talented, O=Maak, C=GB"
+   ```
+2. Back it up somewhere safe (the password manager accepts files). **If it's lost, installed copies can't be updated**: people have to uninstall and reinstall.
+3. In GitHub → Settings → Environments, open (or create) `android-release`:
+   - Deployment branches and tags: choose *Selected*, add the tag rule `v*` and the branch `main`.
+   - Secrets: `ANDROID_KEYSTORE_BASE64` (the output of `base64 -w0 talented-release.keystore`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`talented`). `ANDROID_KEY_PASSWORD` only if it differs from the keystore password.
+   - Optional secret `GOOGLE_SERVICES_JSON`: the contents of Firebase's `google-services.json`, for push notifications on Android.
+   - Optional, as in step 10: variable `EXPO_PUBLIC_SENTRY_DSN`; secret `SENTRY_AUTH_TOKEN` with variables `SENTRY_ORG` and `SENTRY_PROJECT` for readable stack traces.
+4. Delete the local `.keystore` copy once it's backed up, or keep it out of the repository (`*.keystore` and `*.jks` are gitignored).
+
+Rules the workflow enforces: production APKs need the release key and the EAS project id (step 8), and a tag must match `expo.version`. Without the key, a preview APK is still built but signed with React Native's public debug key, named `-debug-signed`, and fit for testing only.
+
+This key isn't the Play Store's (EAS holds that one), so an APK install and a Play Store install can't update each other; uninstall one to switch.
+
 ## Free-tier limits (check each when you set up)
 
 These are the limits as I understand them. Providers change them, so check each one on its pricing page during setup and correct this table.
