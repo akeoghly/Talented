@@ -48,7 +48,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
+          # No Gradle cache: the android/ folder only exists after prebuild.
       - run: pnpm install --frozen-lockfile
 
       - name: Settings for this build
