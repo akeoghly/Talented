@@ -408,7 +408,8 @@ The backup job (`.github/workflows/backup.yml`, 02:17 Singapore time) reads the 
    - Variables: `GCP_WIF_PROVIDER` and `GCP_PROJECT` (the same values as the `production` environment), `GCP_BACKUP_SA` (the output above), `AGE_RECIPIENT` (the `age1…` public key).
    - No secrets.
 4. **Actions → Backup → Run workflow.** Then check the file appears in Cloudflare under R2 → `talented-backups-production`.
-5. Failure alerts: GitHub emails you when a scheduled run fails (Settings → Notifications → Actions). GitHub pauses scheduled workflows after 60 days without commits; if that happens, re-enable it on the Actions tab.
+5. Until this step is done, the nightly run stops at its first step with a warning that backups aren't set up, and it runs only from `main` (Google trusts no other branch). Once any of the four variables is set, a missing one fails the run.
+6. Failure alerts: GitHub emails you when a scheduled run fails (Settings → Notifications → Actions). GitHub pauses scheduled workflows after 60 days without commits; if that happens, re-enable it on the Actions tab.
 
 **Restore drill** (before launch, then every 3 months, and the steps for a real restore)
 

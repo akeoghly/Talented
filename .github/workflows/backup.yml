@@ -23,25 +23,52 @@ jobs:
     name: Back up production
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Google trusts only main (infra iam.tf), and schedules run on the default branch.
+    if: github.ref == 'refs/heads/main'
     environment: production-backup
     permissions:
       contents: read
       id-token: write
     steps:
+      # Until RUNBOOK step 11 is done the environment has no settings: say so and stop,
+      # rather than fail every night. Once any setting exists, a missing one is an error.
+      - name: Is the backup set up?
+        id: setup
+        env:
+          SA: ${{ vars.GCP_BACKUP_SA }}
+          WIF: ${{ vars.GCP_WIF_PROVIDER }}
+          PROJECT: ${{ vars.GCP_PROJECT }}
+          AGE: ${{ vars.AGE_RECIPIENT }}
+        run: |
+          if [ -z "$SA$WIF$PROJECT$AGE" ]; then
+            echo "::warning::Backups aren't set up yet, so nothing was backed up. See docs/RUNBOOK.md step 11."
+            echo "Backups aren't set up yet (RUNBOOK step 11). Nothing was backed up." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$SA" ] || [ -z "$WIF" ] || [ -z "$PROJECT" ] || [ -z "$AGE" ]; then
+            echo "::error::The production-backup environment needs GCP_BACKUP_SA, GCP_WIF_PROVIDER, GCP_PROJECT and AGE_RECIPIENT (RUNBOOK step 11)."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.setup.outputs.ready == 'true'
         with:
           persist-credentials: false
       - name: Tools (Postgres 16 client, age)
+        if: steps.setup.outputs.ready == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-16 age
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        if: steps.setup.outputs.ready == 'true'
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_BACKUP_SA }}
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        if: steps.setup.outputs.ready == 'true'
       - name: Dump, encrypt and upload
+        if: steps.setup.outputs.ready == 'true'
         env:
           PROJECT: ${{ vars.GCP_PROJECT }}
           AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
