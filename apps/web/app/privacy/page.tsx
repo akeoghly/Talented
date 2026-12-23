@@ -109,7 +109,8 @@ export default function Privacy() {
         <thead><tr><th>Data</th><th>Kept for</th></tr></thead>
         <tbody>{RETENTION.map(([what, how]) => <tr key={what}><td>{what}</td><td>{how}</td></tr>)}</tbody>
       </table>
-      <p>When you delete your account, messages you sent show as “Message deleted” to the other people in the conversation, and applications are kept only in anonymised form.</p>
+      <p>When you delete your account, messages you sent show as “Message deleted” to the other people in the conversation, and your applications are deleted.
+        {' '}<Link href="/delete-account">How to delete your account</Link>.</p>
 
       <h2>How we protect it</h2>
       <p>Data is encrypted in transit and at rest. Sign-in uses one-time codes, sessions can be ended from any device, photos are served through short-lived private links,

@@ -52,6 +52,8 @@ export interface ThreadDetail {
   id: string; kind: string; subject: string; castingId: string | null;
   people: Array<{ id: string; name: string; org: string | null; orgKind: 'agency' | 'company' | null }>;
   messages: MessageView[];
+  /** Organisations here that talented has suspended. */
+  suspended: { names: string[]; nobodyLeft: boolean };
   /** People here the viewer can't message because of a block. */
   blocked: string[];
   blockedByMe: string[];

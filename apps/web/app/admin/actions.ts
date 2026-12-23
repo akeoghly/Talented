@@ -41,14 +41,14 @@ export async function enrol(form: FormData) {
   if (!pending.email || !pending.token) redirect(back({ error: await flash('Set-up expired. Sign in again.') }));
   const r = await adminAuth<{ token: string; expiresIn: number }>('/admin/auth/enrol', { email: pending.email, token: pending.token, totp: str(form, 'totp') });
   if (!r.ok) redirect(`/admin/enrol?error=${await flash(r.message)}`);
-  jar.delete({ name: ENROL_COOKIE, path: '/admin' });
+  jar.set(ENROL_COOKIE, '', cookieOptions(0));
   jar.set(ADMIN_COOKIE, r.data.token, cookieOptions(r.data.expiresIn));
   redirect('/admin');
 }
 
 export async function signOut() {
   await adminApi('/admin/auth/sign-out', { method: 'POST' }).catch(() => undefined);
-  (await cookies()).delete({ name: ADMIN_COOKIE, path: '/admin' });
+  (await cookies()).set(ADMIN_COOKIE, '', cookieOptions(0));
   redirect('/admin/sign-in');
 }
 

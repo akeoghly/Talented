@@ -229,9 +229,9 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const admin = await requireAdmin(ctx, req);
     const org = await loadOrg(req);
     const { note } = parse(z.object({ note: z.string().trim().min(3).max(500) }), req.body);
-    await suspendOrg(org.id);
-    await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.suspended', subjectType: 'org', subjectId: org.id, detail: { note } });
-    return { ok: true };
+    const warned = await suspendOrg(org.id);
+    await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.suspended', subjectType: 'org', subjectId: org.id, detail: { note, warned } });
+    return { ok: true, warned };
   });
 
   app.post('/admin/orgs/:id/unsuspend', async (req) => {
@@ -336,11 +336,25 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     return org;
   }
 
-  /** Its open castings close, and its members are signed out everywhere. */
-  async function suspendOrg(orgId: string) {
-    await db.update(orgs).set({ suspendedAt: new Date().toISOString() }).where(eq(orgs.id, orgId));
+  /**
+   * Its open castings close, its members are signed out everywhere, and everyone who has
+   * a conversation with it is warned (once). Returns how many people that was.
+   */
+  async function suspendOrg(orgId: string): Promise<number> {
+    const [org] = await db.update(orgs).set({ suspendedAt: new Date().toISOString() }).where(and(eq(orgs.id, orgId), isNull(orgs.suspendedAt))).returning({ name: orgs.name });
     await closeCastings(db, orgId);
-    for (const id of await memberIds(orgId)) await revokeAllSessions(ctx, id, 'org_suspended');
+    const members = await memberIds(orgId);
+    for (const id of members) await revokeAllSessions(ctx, id, 'org_suspended');
+    if (!org || !members.length) return 0;
+    const contacts = await peopleInContact(members);
+    await services.notify(contacts, { title: `We’ve suspended ${org.name}`, body: 'Please don’t meet them, pay them or send them documents. Open talented for more.', link: '/' });
+    return contacts.length;
+  }
+
+  /** Everyone who shares a conversation with these members, and isn't one of them. */
+  async function peopleInContact(members: string[]): Promise<string[]> {
+    const rows = await db.select({ ids: threads.participantIds }).from(threads).where(or(...members.map((m) => sql`${threads.participantIds} @> ${JSON.stringify([m])}::jsonb`)));
+    return [...new Set(rows.flatMap((r) => r.ids))].filter((id) => !members.includes(id));
   }
 
   /** Two confirmed attempts to charge talent suspend the organisation until you review it (SECURITY.md §4.6). */

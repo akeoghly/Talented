@@ -38,4 +38,4 @@ export function person() {
   pause();
 }
 export function visitor() { call('GET', '/public/castings', null, null, __ITER % 50 + 10, '/public/castings'); }
-export function signin() { const n = __VU * 1000 + __ITER; const headers = {}; const r = http.post(`${API}/auth/code`, JSON.stringify({ email: `new${n}@example.com` }), { headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.${n % 200}.${n % 250 + 1}` }, tags: { name: '/auth/code' } }); if (r.status === 429) limited.add(1); if (r.status >= 500) failed.add(1); check(r, { ok: (x) => x.status === 200 }); }
+export function signin() { const n = __VU * 1000 + __ITER; const r = http.post(`${API}/auth/code`, JSON.stringify({ email: `new${n}@example.com` }), { headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.${n % 200}.${n % 250 + 1}` }, tags: { name: '/auth/code' } }); if (r.status === 429) limited.add(1); if (r.status >= 500) failed.add(1); check(r, { ok: (x) => x.status === 200 }); }

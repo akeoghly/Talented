@@ -468,6 +468,18 @@ Rules the workflow enforces: production APKs need the release key and the EAS pr
 
 This key isn't the Play Store's (EAS holds that one), so an APK install and a Play Store install can't update each other; uninstall one to switch.
 
+## Step 13. A second lock on the admin page
+
+Cloudflare Access asks for a sign-in before the admin page even loads. It's free for up to 50 users.
+
+1. In Cloudflare, open **Zero Trust** and choose the Free plan. It may ask for a payment card.
+2. **Access › Applications › Add › Self-hosted:** name `talented admin`, domain `admin.talented.sg`, session 8 hours.
+3. Add a policy: action **Allow**, include **Emails**, your address only.
+4. Do the same for `staging-admin.talented.sg`.
+5. Open `https://admin.talented.sg` in a private window. Cloudflare should ask for your email first.
+
+It can't be walked around: the API answers admin requests only from our own website, which proves itself with `WEB_SECRET` (Terraform makes it). The website in turn answers only through Cloudflare.
+
 ## Free-tier limits (check each when you set up)
 
 These are the limits as I understand them. Providers change them, so check each one on its pricing page during setup and correct this table.
@@ -507,6 +519,7 @@ Both will need a paid plan before real traffic arrives. [LOAD.md](LOAD.md) has t
 | R2 key | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.r2`, then redeploy. |
 | Backup R2 key or database role | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.backup[0]` (or reset `talented_backup`'s password in Neon, then `terraform apply -refresh-only` and `terraform apply`). The next backup picks it up. |
 | Backup age key | If lost or leaked | See step 11. |
+| Website secret (`WEB_SECRET`) | If leaked | Run `terraform apply -replace=module.production.random_password.web`, then redeploy both services. |
 | Edge secret | If leaked | Run `terraform apply -replace=module.production.random_password.edge`, then redeploy. |
 | Pages deploy token | If leaked | Run `terraform apply -replace=cloudflare_account_token.pages_deploy`, then update the GitHub secret. |
 

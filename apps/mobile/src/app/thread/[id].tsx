@@ -105,9 +105,17 @@ export default function Thread() {
             }}
           />
         )}
+        {t?.suspended.names.length ? (
+          <View style={[st.held, { margin: 12 }]} accessibilityRole="alert">
+            <ShieldAlert size={18} color={colors.ink} />
+            <Small style={{ flex: 1, color: colors.ink }}>
+              We’ve suspended {t.suspended.names.join(' and ')}. Please don’t meet them, pay them or send them documents. If you already have, email support@talented.sg. If money was taken, report it to the police too.
+            </Small>
+          </View>
+        ) : null}
         {respond.error ?? block.error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><ErrorText>{(respond.error ?? block.error)!.message}</ErrorText></View> : null}
         {inviting && t ? <InviteForm threadId={t.id} onDone={() => { setInviting(false); qc.invalidateQueries({ queryKey: ['thread', id] }); }} onCancel={() => setInviting(false)} /> : (
-          t && t.blocked.length ? (
+          t?.suspended.nobodyLeft ? null : t && t.blocked.length ? (
             <View style={[st.composer, { gap: 8 }]}>
               <Small style={{ color: colors.ink }}>{t.blockedByMe.length ? 'You blocked someone in this conversation, so messages are off.' : 'You can’t send messages in this conversation.'}</Small>
               {t.blockedByMe.map((b) => (

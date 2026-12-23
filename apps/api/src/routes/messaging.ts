@@ -6,7 +6,7 @@ import type { Ctx } from '../context';
 import { currentUser } from '../context';
 import { blocks, castings, messages, notifications, orgs, threadReads, threads, users } from '../db/schema';
 import { forbidden, HttpError, notFound, parse } from '../http';
-import { assertCanReachOthers, blockedAmong } from '../policy';
+import { assertCanReachOthers, blockedAmong, suspendedAmong } from '../policy';
 import { enforce, HOUR } from '../ratelimit';
 import { iso, newId, nowIso } from '../ids';
 import { countSpike } from '../monitoring';
@@ -45,6 +45,11 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
   async function assertNoBlock(userId: string, participants: string[]) {
     const blocked = await blockedAmong(ctx, userId, participants.filter((p) => p !== userId));
     if (blocked.size) throw forbidden('You can’t send messages in this conversation because someone in it is blocked.', 'blocked');
+  }
+
+  async function assertNotSuspended(userId: string, participants: string[]) {
+    const { names, nobodyLeft } = await suspendedAmong(ctx, participants.filter((p) => p !== userId));
+    if (nobodyLeft) throw forbidden(`We’ve suspended ${names.join(' and ')}, so messages here are off.`, 'org_suspended');
   }
 
   /** Notifications show on lock screens and are kept 90 days, so they name the sender and never quote the message (§4.10). */
@@ -109,6 +114,8 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
       id: t.id, kind: t.kind, subject: t.subject, castingId: t.castingId,
       people: people.map((p) => ({ id: p.id, name: p.name, org: p.orgName, orgKind: p.orgKind })),
       messages: rows.map((m) => visible(m, user.id)),
+      // Organisations here that we've suspended: the app warns about them.
+      suspended: await suspendedAmong(ctx, t.participantIds.filter((p) => p !== user.id)),
       // People in this conversation the viewer can't message because of a block, either way.
       blocked: [...blocked],
       // Of those, the ones this viewer blocked (and so can unblock).
@@ -123,6 +130,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const t = await myThread(user.id, id);
     await assertCanReachOthers(ctx, user);
     await assertNoBlock(user.id, t.participantIds);
+    await assertNotSuspended(user.id, t.participantIds);
     await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const { body } = parse(messageInputSchema, req.body);
     const screen = screenMessage(body);
@@ -145,6 +153,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!user.orgId || t.kind !== 'casting' || !c || c.postedByOrgId !== user.orgId) throw forbidden('Only the casting team sends callback invites.');
     await assertCanReachOthers(ctx, user);
     await assertNoBlock(user.id, t.participantIds);
+    await assertNotSuspended(user.id, t.participantIds);
     await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const input = parse(z.object({
       date: isoDate, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 14:30'),
@@ -171,6 +180,8 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const t = await myThread(user.id, m.threadId);
     // Only the talent answers, not their agency on their behalf.
     if (m.senderId === user.id || user.orgId) throw forbidden('The talent responds to an invite.');
+    // Confirming would give the talent an address to go to, on the word of someone we've suspended.
+    if (response === 'confirmed') await assertNotSuspended(user.id, [m.senderId]);
     if (m.invite.state !== 'pending') throw new HttpError(409, 'already_answered', 'This invite has already been answered.');
     const answered = await db.update(messages).set({ invite: { ...m.invite, state: response } })
       .where(and(eq(messages.id, id), sql`${messages.invite}->>'state' = 'pending'`)).returning({ id: messages.id });

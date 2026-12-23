@@ -321,7 +321,7 @@ Subscriptions and per-casting purchases are sold on the **website** via Stripe i
 - In-app account deletion. Sign in with Apple is only needed if we add third-party sign-in such as Google; email codes alone don't require it.
 - UGC: report, block, moderation, terms, contact details.
 - App Store privacy labels and Google Play Data Safety form, consistent with your PDPA notice.
-- Age rating (likely 17+/Mature given 18+ users, UGC and messaging); 18+ age gate.
+- Age rating (18+ on both stores); 18+ age gate.
 - Camera, microphone, photo library and push permission explanations.
 - Demo accounts for App Review for each role, with seeded data.
 

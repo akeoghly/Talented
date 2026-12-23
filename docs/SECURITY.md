@@ -73,7 +73,48 @@ A review of the MVP code found the issues below. Severity is measured against a 
 | F17 | Low | When representation ends, the agency stays in existing threads. | `threads.ts` | Remove the former agency from open threads, and post a system message. | After launch |
 | F18 | Low | Expo push tokens are never cleaned up when a device unregisters. | `services.ts` | Read push receipts and delete tokens marked `DeviceNotRegistered`. | **Fixed** (B9) |
 | F19 | Low | Android backup may include app data. | `app.json` | Set `android.allowBackup: false`. SecureStore keys use `WHEN_UNLOCKED_THIS_DEVICE_ONLY`. | **Fixed** (A, see G1.md) |
-| F20 | Info | Fastify logs IP addresses and URLs at info level. Retention isn't set. | `server.ts` | Log redaction and a set retention period (§4.11). | B |
+| F20 | Info | Fastify logs IP addresses and URLs at info level. Retention isn't set. | `server.ts` | Log redaction and a set retention period (§4.11). | **Fixed** (A, B1) |
+
+### Phase C review (23 Dec 2026)
+
+A full review of the code, plus dynamic scans, a load test and a walk through the incident scenario. P numbers are the tests in `apps/api/src/security.test.ts`. **No Critical or High findings are open.**
+
+| ID | Severity | Finding | Fix | Status |
+|---|---|---|---|---|
+| F21 | High | **Sign-in tries could be bypassed by sending them at the same moment**, for users and admins. | Tries counted before comparing, in one statement (P2) | Fixed |
+| F22 | Medium | Failed queries put their values (emails, message text) in logs and Sentry. | Values removed from errors (P1) | Fixed |
+| F23 | Medium | Rate limits could be dodged with many IPv6 addresses, and all website visitors shared one. | IPv6 counted by /64; the website proves itself with `WEB_SECRET` and passes the visitor on (P3) | Fixed |
+| F24 | Medium | Large requests were read before sign-in was checked; several photos at once could use up the memory. | 100 KB limit except on the photo route; one photo decoded at a time (P4) | Fixed |
+| F25 | Medium | Requests for money were screened in messages only, not in castings or callback invites. | Same screening everywhere (P5) | Fixed |
+| F26 | Medium | Notifications quoted messages on the lock screen. | They name the sender only (P6) | Fixed |
+| F27 | Medium | An agency kept seeing a talent's calendar and profile after representation ended. | Access ends with it (P7). Old threads: F17 | Fixed |
+| F28 | Medium | Client packages couldn't be turned off and kept showing people who had left. | Turn off, view count, 30 days at most, people removed (P8) | Fixed |
+| F29 | Medium | Castings of suspended or rejected organisations stayed visible. | Hidden and closed (P9) | Fixed |
+| F30 | Low | Talent could see the casting team's notes in their application history. | Stages and times only (P10) | Fixed |
+| F31 | Low | The admin sign-in showed whether an email belonged to an admin. | Same answer for everyone (P11) | Fixed |
+| F32 | Medium | Limits for new organisations and automatic suspension weren't built. | 3 open castings in the first 30 days; two denied fee messages suspend (P12) | Fixed |
+| F33 | Low | ACRA checks could stay unfinished, and castings stayed open after an organisation's last member left. | Nightly job finishes both (P13) | Fixed |
+| F34 | Low | Names and places could hold phone numbers or links. | Refused (P14) | Fixed |
+| F35 | Low | Push tokens weren't checked, and broken text gave a 500. | Checked; answered with 400 (P1, P16) | Fixed |
+| F36 | Low | Android asked for permissions it doesn't need, and another app could place itself in front of ours (task hijacking). | Permissions blocked; own task affinity. StrandHogg 2.0 remains on unpatched Android 7–9 | Fixed |
+| F37 | Low | iOS allowed insecure local connections and declared Face ID without using it. | Both removed | Fixed |
+| F38 | Low | Demo buttons were compiled into release builds, and a downloaded data export stayed in the app's cache. | Buttons left out; cache emptied at start | Fixed |
+| F39 | Low | Web cookies had no `__Secure-` prefix (ASVS 3.3.1). | Added for the app and the admin page | Fixed |
+| F40 | Medium | People sharing one mobile network address could lock each other out (found by the load test). | Signed-in people counted one by one, with a higher ceiling per address (P3) | Fixed |
+| F41 | High | **Suspending an organisation warned nobody.** Talent could still write to it, confirm its meeting and be given the address (found by walking through the incident scenario). | Everyone in contact is warned; the conversation shows it; messages, invites and confirmations are refused (`admin.test.ts`) | Fixed |
+| F42 | Low | Sign-in can be paused for someone by entering wrong codes for their email. Anyone can also use up the 100 emails a day. | Limits per email and address; alert at 70 emails. A paid email plan removes the second | Accepted |
+| F43 | High | Three High advisories in packages that our dependencies pin (`css-select`, `plist`, `glob`). | Patched versions forced in `pnpm-workspace.yaml`. Moderate ones remain in `minimatch` and `esbuild`, both used only while developing and building | Fixed |
+| F44 | Info | The website's CSP allows inline styles; admins see IP addresses in the audit log; deleted people's names stay in others' notifications for up to 90 days. | Needed by Next.js; by design; removed by the nightly job | Accepted |
+
+| Scan | Result |
+|---|---|
+| OWASP ZAP, API and website, on this machine | No failures; one warning each, both in F44 |
+| Own fuzzer | 6,110 requests, no 500s |
+| MobSF, generated native projects | Android 71/100, iOS 85/100. Its two Android "high" results are false alarms from scanning source instead of a build |
+| Semgrep, gitleaks | Nothing found |
+| ASVS Level 1 | [ASVS-L1.md](ASVS-L1.md): 52 met, 2 in part, 16 don't apply |
+
+**Still to do before G3, once staging and real builds exist:** ZAP against staging, and MobSF on the final Android and iOS builds (`scripts/mobsf-scan.sh`).
 
 What is already right, and must stay that way:
 - No passwords; codes have a 10-minute life and a 5-attempt cap per code.
@@ -109,7 +150,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 - Codes last 10 minutes, are single-use and allow 5 wrong tries. After that the code is dead and a new one is needed.
 - **Limits (stored in Postgres; no Redis needed):**
   - At most 3 code requests per email per 15 minutes, and 10 per day.
-  - At most 20 code requests per IP per hour.
+  - At most 40 code requests per IP per hour (many people share a mobile network's address).
   - At most 20 failed verifications per email per 24 hours, after which the email is locked for 1 hour and the owner is told by email.
 - The same response is returned whether or not the email exists (already true).
 - The code email shows the code and the device and approximate location that asked for it. It says "Talented will never ask you for this code" and links to "This wasn't me", which ends all sessions. **Built in B3:**
@@ -122,7 +163,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 
 **Sessions**
 - **Access token:** a JWT that lasts 15 minutes. It carries `sub`, `sid` (session id) and `kid` (key id), uses HS256 with keys rotated every 90 days, and `jwtVerify` keeps the algorithm allow-list.
-- **Refresh token:** 256 random bits, stored only as a SHA-256 hash in `sessions` (`id, user_id, family_id, token_hash, device_label, created_at, last_used_at, ip_prefix, revoked_at`).
+- **Refresh token:** 256 random bits, stored only as a SHA-256 hash in `sessions` (`id, user_id, family_id, token_hash, device_label, created_at, last_used_at, revoked_at`). No IP address is stored.
   - It rotates on every use, with a 30-day sliding life and 90 days at most.
   - If an old refresh token is reused, the whole session family is revoked and the user is told (this catches stolen tokens).
 - **Every request** loads the session and the user's `status` (`active | suspended | deleted`). Suspended or deleted users are refused straight away. The cache lasts 60 seconds at most.
@@ -160,11 +201,11 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
    - otherwise ask for documents (a BizFile extract uploaded through the app) before approving
 
    There's only one reviewer, so mismatches never get approved on judgement alone.
-4. Each decision, with its evidence, is recorded in `org_verifications` and the audit log.
+4. Each decision, with its evidence, is recorded in the audit log. (A separate `org_verifications` table and uploading documents in the app aren't built; ask for documents by email.)
 5. **Disputes:** a second registration of the same UEN goes to review, not to "taken". The verified owner wins.
-6. Organisations are re-verified every 12 months, and straight away when the name changes.
-7. **Kill switch:** suspending an organisation ends every member's sessions, hides its castings and freezes its threads (talent still see the warning).
-8. **Limits for new organisations** in their first 30 days: 3 open castings, and 50 new conversations a day.
+6. Organisations are re-verified every 12 months (by hand: the first is due in 2028). Names can't be changed in the app.
+7. **Kill switch:** suspending an organisation ends every member's sessions, hides its castings and freezes its threads. Everyone in contact with it is notified, and the conversation shows a warning.
+8. **Limits for new organisations** in their first 30 days: 3 open castings. (A limit of 50 new conversations a day isn't built: an organisation can only write to people who applied, and an agency to talent who turned Scout on.)
 
 ### 4.4 Privacy and personal data (PDPA)
 
@@ -182,12 +223,12 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - "Open to representation", which controls Scout (F4).
   - Photos visible to: verified organisations only (default) or nobody until I apply.
   - An optional watermark on portfolio images.
-- **Access and export:** Account → "Download my data" builds a JSON plus media ZIP, available for 7 days through a signed link. It must be done within 30 days; aim for minutes.
+- **Access and export:** Account → "Download my data" downloads a JSON file straight away. Photos are listed in it and can be seen in the app.
 - **Deletion** (in-app, required by Apple):
-  1. Confirm with a fresh sign-in code.
-  2. A 14-day grace period, during which signing in cancels the deletion.
-  3. Then personal data is removed. Other people's records keep an anonymised "Former member". Media is deleted from storage and the CDN.
-  4. Sessions end immediately.
+  1. Confirm by typing DELETE.
+  2. A 14-day grace period, during which the person can cancel it in Account.
+  3. Then personal data is removed. Other people's conversations show "Deleted account" and "Message deleted". Media is deleted from storage and the CDN.
+  4. Sessions on other devices end straight away; this one stays, so the person can cancel.
 - **Where data lives:** Singapore. The database is on Neon in Singapore, the API and website on Google Cloud Run in Singapore (`asia-southeast1`), and photos on Cloudflare R2 with an Asia-Pacific location.
 - **Transfers abroad:** each processor is listed in the notice and its standard data processing terms are accepted: Google Cloud, Neon, Cloudflare, Resend, Expo, Sentry and, later, Stripe. Maak (UK) can access the data to run the service, which is itself a transfer the notice must explain.
 - **Retention:** see §5. Deletion jobs run daily.
@@ -215,7 +256,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 
   With one reviewer, the targets are: held messages and reports within 24 hours (twice-daily checks in launch week). **Held messages stay hidden until reviewed**, so a slow review never exposes talent to a scam message. The app tells users to call the police on 999 if they feel unsafe.
 - **Screening:** the rule list in `packages/core/src/safety.ts` stays (maintained by trust and safety, with test cases for every rule). Add:
-  - link warnings ("You're leaving Talented")
+  - link warnings ("You're leaving Talented"; not built yet)
   - a first-contact rate limit
   - a warning banner when someone asks to move to WhatsApp or Telegram
 - **Repeat offenders:** two confirmed fee or deposit attempts automatically suspend the organisation, pending review.
@@ -243,11 +284,11 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 
 ### 4.8 API hardening
 
-- `@fastify/helmet`, a CORS allow-list (F8), `bodyLimit` of 100 KB (10 MB on the photo upload route only), and request timeouts.
+- `@fastify/helmet`, a CORS allow-list (F8), `bodyLimit` of 100 KB (12 MB on the photo upload route only), and request timeouts.
 - **Rate limits** (`@fastify/rate-limit` with a Postgres-backed store):
-  - 300 requests per minute per user overall
+  - 300 requests per minute per user overall, and 3,000 per address
   - stricter limits on auth (§4.1), Scout, package views, posting, messaging and invites
-- **Pagination** on every list, with a maximum page size of 50.
+- **Every list has a maximum length.** Paging follows when lists outgrow it.
 - **Fixed outbound hosts.** Only these are allowed:
   - Expo push
   - Resend
@@ -268,7 +309,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - `Referrer-Policy: strict-origin-when-cross-origin`, and `no-referrer` on `/p/*`
   - `Permissions-Policy` turning off the camera, microphone and location on the website
 - The mobile web export is served with the same headers. Token handling follows §4.1.
-- **Package links:** they last at most 30 days, can be revoked, record each view (time and approximate location), and are rate-limited for each token. The page is `noindex` (already done).
+- **Package links:** they last at most 30 days, can be revoked, record each view (time and approximate location), and are rate-limited for each visitor. The page is `noindex` (already done).
 - `/.well-known/security.txt`, and Apple and Android verified-link files so the native apps open their own links (App Links and Universal Links). This avoids custom-scheme hijacking.
 
 ### 4.10 Mobile apps
@@ -296,7 +337,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - held messages above 3× the baseline
   - backup job failure
   - a free-tier usage or budget alert
-- **`audit_log` table:** `id, at, actor_id, actor_role, action, target_type, target_id, reason, ip_prefix, metadata`.
+- **`audit_log` table:** `id, actor_type, actor_id, action, subject_type, subject_id, detail, created_at`.
   - The application role may only `INSERT` and `SELECT` (no `UPDATE` or `DELETE` grants).
   - It covers every admin action, verification decision, suspension, role change, data export, deletion and package creation or revocation.
 - **Retention:** application logs 30 days (Cloud Logging default); audit log 2 years in the database; Google Cloud audit logs at their default retention.
@@ -305,7 +346,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 
 - At `admin.talented.sg`, not linked from anywhere public. Only your email is on the admin allow-list.
 - Sign-in needs your email code **and** an authenticator-app code (TOTP). Admin sessions last 8 hours at most.
-- It covers organisation verification, suspensions, held messages, reports and user lookup. Viewing a private conversation needs a reason (for example a report id) and is logged.
+- It covers organisation verification, suspensions, held messages, reports and user lookup. It shows only held and reported messages, never whole conversations. Looking at a page isn't logged; every action is.
 - There's no bulk export from the admin page.
 - Every action is written to the audit log.
 
@@ -339,6 +380,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - `pnpm audit --audit-level=high`
   - gitleaks
   - a CycloneDX SBOM for each release
+- **Time to fix a vulnerable dependency,** from when we hear of it: Critical 2 days, High 7 days, Moderate 30 days if it runs in production or 90 days if it's only used while building, Low at the next update. Other updates monthly.
 - **Dependencies:** Renovate weekly, grouped. Every new dependency is checked for maintenance, licence and install scripts. `pnpm.onlyBuiltDependencies` stays an allow-list (already done).
 - **Deploys:** GitHub Actions to Google Cloud through Workload Identity Federation (no stored keys). Staging deploys automatically; production deploys need your approval.
 - **DAST:** an OWASP ZAP baseline scan against staging, nightly.
@@ -370,7 +412,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
   - **SEV3:** suspicious activity
 - **Who:** you are on call; alerts reach your phone. For anything SEV1 or SEV2, open a session with Claude straight away; the runbook has the exact steps for each case.
 - **Response steps:**
-  1. **Contain:** revoke sessions or keys, suspend accounts, switch on maintenance mode.
+  1. **Contain:** revoke sessions or keys, suspend accounts, or take the API offline.
   2. **Preserve evidence:** a database branch or snapshot, and exported logs.
   3. **Assess.**
   4. **Notify.**
@@ -379,8 +421,8 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 - **Notification deadlines (confirm both when legal advice is affordable):**
   - **Singapore PDPA:** assess a suspected breach within **30 days**. If it's notifiable (likely significant harm, or **500 or more people**), tell the **PDPC within 3 calendar days** of deciding that, and tell affected people as soon as practicable.
   - **UK GDPR** (if it applies to Maak): tell the **ICO within 72 hours** of becoming aware, unless the breach is unlikely to risk people's rights; tell people without undue delay when the risk is high.
-  - Claude drafts the templates for both into the runbook before G3.
-- **Walk-through** before launch (G3). Scenario: a scam agency gets verified and messages 200 talent.
+  - The steps, tested queries and templates are in [INCIDENTS.md](INCIDENTS.md).
+- **Walk-through** before launch (G3), with the script in INCIDENTS.md. Scenario: a scam agency gets verified and messages 200 talent.
 
 ### 4.18 Vulnerability disclosure and testing
 
@@ -412,11 +454,13 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 | Packages | `packages` | The agency; the client through the link | 30 days after expiry | Nightly job |
 | Push tokens | `push_tokens` | Nobody | Until the device unregisters or signs out | Push receipts plus sign-out |
 | Notifications | `notifications` | The user | 90 days | Nightly job |
-| Organisation verification evidence | `org_verifications`, private R2 | You (DPO and verifier) | The organisation's life plus 2 years | Manual review |
+| Organisation verification evidence | Your mailbox, `audit_log` | You (DPO and verifier) | The organisation's life plus 2 years | Manual review |
 | Audit log | `audit_log` | You | 2 years | Partition drop |
 | Application logs | Google Cloud Logging | You and Claude in sessions | 30 days | Log retention setting |
 | Error reports | Sentry (EU, Germany), scrubbed by `packages/core/src/scrub.ts` | You | 30 days | Sentry's retention |
 | Encrypted database backups | Private R2 bucket, encrypted with age before upload | You (the private key is only in your password manager) | 30 days | Bucket lifecycle rule |
 | Billing records (later) | Stripe; `subscriptions` | Organisation owners and admins | As tax law requires (confirm, likely 5 years) | Manual |
+
+**Not automated yet:** the 24-month deletion of messages, applications and moderated content, and the 2-year deletion of the audit log. Nothing reaches those ages before late 2028, so build it by mid-2028.
 
 The retention periods are proposals. They go into the privacy notice in Phase B; have a lawyer confirm them once there's revenue.

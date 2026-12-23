@@ -186,8 +186,19 @@ You approve before any design partner signs in.
 | C2 | **Partner testing:** design partners use TestFlight and Play internal testing for real castings; daily fixes | You, Claude | At least 3 castings run end to end |
 | C3 | Accessibility check (screen readers, large text, contrast, touch targets) and empty, error and offline states | Claude | Checklist passes |
 | C4 | Load test at 10× expected launch traffic; confirm we stay inside the free tiers | Claude | Within limits; no errors from rate limits on normal use |
-| C5 | **Store listings:** App Store privacy labels and Google Play Data Safety form matching the privacy notice; 17+ age rating; review notes; review accounts in a separate review organisation (real production accounts, not dev sign-in) | Claude drafts, you submit | **Submitted by Wed 13 Jan** |
+| C5 | **Store listings:** App Store privacy labels and Google Play Data Safety form matching the privacy notice; 18+ age rating (Apple's questions answered by Tue 12 Jan); review notes; review accounts in a separate review organisation (real production accounts, not dev sign-in) | Claude drafts, you submit | **Submitted by Wed 13 Jan** |
 | C6 | `security.txt`, a vulnerability disclosure page, and incident-response templates (SECURITY §4.17); a 30-minute walk-through of the scam-agency scenario together | Claude, you | Live; walk-through done |
+
+**Status on 23 Dec 2026**
+
+| ID | Done | Left |
+|---|---|---|
+| C1 | Code review, local scans, [ASVS Level 1](ASVS-L1.md), findings F21–F44 in SECURITY §2 | ZAP on staging and MobSF on the final builds |
+| C2 | | Partner testing |
+| C3 | [Checklist](ACCESSIBILITY.md), app states | 15 minutes with a screen reader on each phone |
+| C4 | [Load test](LOAD.md): passes at 10× | Repeat on staging. Neon and Resend need paid plans before a busy public month |
+| C5 | [Drafts](STORE.md) | Your decision on reviewer sign-in; submit |
+| C6 | `security.txt`, disclosure page, [incident plan](INCIDENTS.md) | The 30-minute walk-through together |
 
 **Gate G3 (safe for the public):**
 - No open Critical or High findings.

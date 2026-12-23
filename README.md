@@ -11,6 +11,9 @@ Docs:
 - [docs/PLAN.md](docs/PLAN.md): full product and technical plan
 - [docs/ROADMAP.md](docs/ROADMAP.md): phased plan from the MVP to launch and project completion
 - [docs/SECURITY.md](docs/SECURITY.md): security and privacy plan, current findings and security gates
+- [docs/ASVS-L1.md](docs/ASVS-L1.md), [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md), [docs/LOAD.md](docs/LOAD.md): Phase C test results
+- [docs/INCIDENTS.md](docs/INCIDENTS.md): what to do when something goes wrong
+- [docs/STORE.md](docs/STORE.md): App Store and Google Play drafts
 - [docs/design/](docs/design/): UI designs for talent, agency and company screens
 - [docs/presentation/](docs/presentation/): concept presentation deck
 

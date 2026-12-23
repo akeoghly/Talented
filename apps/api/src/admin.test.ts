@@ -132,6 +132,31 @@ describe('admin moderation', () => {
     expect((await send('POST', '/admin/orgs/org_northbay/unsuspend', { token })).statusCode).toBe(200);
   });
 
+  it('warns everyone in contact with a suspended organisation, once, and stops messages to it (§4.3)', async () => {
+    const thread = async () => (await h.app.inject({ method: 'GET', url: '/threads/t_bank', headers: { authorization: `Bearer ${await h.freshToken('talent')}` } })).json();
+    const write = async () => h.app.inject({ method: 'POST', url: '/threads/t_bank/messages', payload: { body: 'Hello, are we still on?' }, headers: { authorization: `Bearer ${await h.freshToken('talent')}` } });
+    expect((await thread()).suspended).toEqual({ names: [], nobodyLeft: false });
+    h.notices.length = 0;
+    const first = await send('POST', '/admin/orgs/org_northbay/suspend', { token, body: { note: 'Asked talent for deposits' } });
+    expect(first.json().warned).toBeGreaterThan(0);
+    const about = () => h.notices.filter((n) => n.title.includes('suspended Northbay'));
+    expect(about()).toHaveLength(1);
+    expect(about()[0]!.userIds).toContain('u_daniel');
+    expect(about()[0]!.userIds).not.toContain('u_grace');
+    // Suspending it again doesn't alarm people twice.
+    expect((await send('POST', '/admin/orgs/org_northbay/suspend', { token, body: { note: 'Again' } })).json().warned).toBe(0);
+    expect((await thread()).suspended.names[0]).toContain('Northbay');
+    // Confirming their callback would hand over an address to go to.
+    const confirm = await h.app.inject({ method: 'POST', url: '/messages/m4/respond', payload: { response: 'confirmed' }, headers: { authorization: `Bearer ${await h.freshToken('talent')}` } });
+    expect(confirm.json().error).toBe('org_suspended');
+    // The talent's agency is in this conversation too, so they can still talk; with the agency gone as well, they can't.
+    expect((await write()).statusCode).toBe(200);
+    await send('POST', '/admin/orgs/org_starlight/suspend', { token, body: { note: 'Test' } });
+    expect((await write()).json().error).toBe('org_suspended');
+    for (const org of ['org_northbay', 'org_starlight']) await send('POST', `/admin/orgs/${org}/unsuspend`, { token });
+    expect((await write()).statusCode).toBe(200);
+  });
+
   it('records every admin action in the audit log', async () => {
     const actions = ((await send('GET', '/admin/audit', { token })).json() as Array<{ action: string; actorType: string }>)
       .filter((a) => a.actorType === 'admin').map((a) => a.action);

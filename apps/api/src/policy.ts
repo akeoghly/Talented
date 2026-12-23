@@ -30,6 +30,18 @@ export async function assertCanReachOthers(ctx: Ctx, user: UserRow): Promise<Org
 }
 
 /**
+ * Suspended organisations among `others`, and whether anyone else is left to talk to.
+ * People who already have a conversation with one are warned and can't write to it (§4.3).
+ */
+export async function suspendedAmong(ctx: Ctx, others: string[]): Promise<{ names: string[]; nobodyLeft: boolean }> {
+  if (!others.length) return { names: [], nobodyLeft: false };
+  const people = await ctx.db.select({ name: orgs.name, suspendedAt: orgs.suspendedAt }).from(users)
+    .leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, others));
+  const names = [...new Set(people.filter((p) => p.suspendedAt).map((p) => p.name!))];
+  return { names, nobodyLeft: names.length > 0 && people.every((p) => p.suspendedAt) };
+}
+
+/**
  * Blocks (F12). A block against someone in an organisation covers the whole
  * organisation, so a blocked company can't simply message from another seat.
  * Returns the ids among `others` that the user can't contact, in either direction.

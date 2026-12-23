@@ -33,4 +33,9 @@ export default tseslint.config(
     files: ['apps/api/src/server.ts', 'apps/api/src/seed.ts', 'apps/api/src/jobs.ts', 'apps/api/src/migrate.ts', 'apps/mobile/scripts/**', 'scripts/**'],
     rules: { 'no-console': 'off' },
   },
+  {
+    // Runs inside k6, which provides these.
+    files: ['scripts/load/load.js'],
+    languageOptions: { globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' } },
+  },
 );

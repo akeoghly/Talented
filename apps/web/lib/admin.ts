@@ -10,7 +10,11 @@ import { forVisitor } from './upstream';
  * API; browser scripts never see it.
  */
 
-/** Browsers accept a __Secure- cookie only over HTTPS, so nobody on a plain connection can plant one (ASVS 3.3.1). */
+/**
+ * Browsers accept a __Secure- cookie only over HTTPS, so nobody on a plain connection can
+ * plant one (ASVS 3.3.1). Clear one by setting it empty with cookieOptions(0): Next's
+ * delete() leaves out Secure, and the browser would keep the cookie.
+ */
 const named = (name: string) => (process.env.NODE_ENV === 'production' ? `__Secure-${name}` : name);
 export const ADMIN_COOKIE = named('talented_admin');
 export const ENROL_COOKIE = named('talented_admin_enrol');
