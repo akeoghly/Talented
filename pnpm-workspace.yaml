@@ -1,3 +1,13 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Patched versions of packages that our dependencies pin to vulnerable ones (docs/SECURITY.md §2, F43).
+# Remove a line once the package that needs it has moved on; Renovate shows when.
+overrides:
+  # react-native-svg: styling SVG text with CSS, which the apps don't use.
+  css-select: ^7.0.0
+  # xcode, used by Expo to write the iOS project at build time.
+  simple-plist>plist: ^5.0.1
+  # Sentry's build plugin.
+  "@sentry/bundler-plugins>glob": ^14.0.6
