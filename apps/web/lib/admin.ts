@@ -2,6 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { API_URL } from './api';
+import { forVisitor } from './upstream';
 
 /**
  * Admin page plumbing (B7). The admin token lives only in an HttpOnly,
@@ -11,6 +12,12 @@ import { API_URL } from './api';
 
 export const ADMIN_COOKIE = 'talented_admin';
 export const ENROL_COOKIE = 'talented_admin_enrol';
+export const FLASH_COOKIE = 'talented_admin_message';
+
+/** The message an action left for the page it sent you to, if the address says there is one. */
+export async function flashMessage(flag: string | undefined): Promise<string | null> {
+  return flag ? (await cookies()).get(FLASH_COOKIE)?.value ?? 'That didn’t work. Try again.' : null;
+}
 
 /** In production the admin page answers only on its own host (admin.talented.sg). */
 export async function assertAdminHost() {
@@ -30,11 +37,12 @@ export class AdminApiError extends Error {
 
 /** Calls the admin API with the session cookie's token. Signs out on 401. */
 export async function adminApi<T>(path: string, init: { method?: 'GET' | 'POST'; body?: unknown } = {}): Promise<T> {
+  await assertAdminHost();
   const token = await adminToken();
   if (!token) redirect('/admin/sign-in');
   const res = await fetch(`${API_URL}${path}`, {
     method: init.method ?? 'GET',
-    headers: { authorization: `Bearer ${token}`, ...(init.body ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...(await forVisitor()), authorization: `Bearer ${token}`, ...(init.body ? { 'content-type': 'application/json' } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
     cache: 'no-store',
   });
@@ -46,7 +54,9 @@ export async function adminApi<T>(path: string, init: { method?: 'GET' | 'POST';
 
 /** Unauthenticated admin sign-in calls. */
 export async function adminAuth<T>(path: string, body: unknown): Promise<{ ok: true; data: T } | { ok: false; message: string }> {
-  const res = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+  // Server actions can be posted to any page, so the host is checked here and not only in the layout.
+  await assertAdminHost();
+  const res = await fetch(`${API_URL}${path}`, { method: 'POST', headers: { ...(await forVisitor()), 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
   const data = await res.json().catch(() => ({}));
   return res.ok ? { ok: true, data: data as T } : { ok: false, message: data?.message ?? 'Something went wrong.' };
 }
@@ -54,3 +64,13 @@ export async function adminAuth<T>(path: string, body: unknown): Promise<{ ok: t
 export const cookieOptions = (maxAgeSec: number) => ({
   httpOnly: true, sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production', path: '/admin', maxAge: maxAgeSec,
 });
+
+/** The half-finished authenticator set-up. A cookie someone has edited reads as no set-up at all. */
+export function readEnrolCookie(value: string | undefined): { email?: string; token?: string; secret?: string; uri?: string } {
+  try {
+    const v: unknown = JSON.parse(value ?? '{}');
+    return v && typeof v === 'object' ? (Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === 'string')) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}

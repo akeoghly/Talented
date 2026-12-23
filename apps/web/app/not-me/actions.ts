@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { API_URL } from '@/lib/api';
+import { forVisitor } from '@/lib/upstream';
 
 /** "This wasn't me" (SECURITY.md §4.1): ends every session on the account the code email went to. */
 export async function endAllSessions(form: FormData) {
@@ -10,7 +11,7 @@ export async function endAllSessions(form: FormData) {
   try {
     const res = await fetch(`${API_URL}/auth/not-me`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { ...(await forVisitor()), 'content-type': 'application/json' },
       body: JSON.stringify({ token }),
       cache: 'no-store',
     });

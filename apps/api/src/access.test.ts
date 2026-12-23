@@ -89,6 +89,8 @@ const CASES: Case[] = [
   { method: 'GET', route: '/agency/scout', allow: ['agency'] },
   { method: 'POST', route: '/packages', body: {}, allow: ['agency'] },
   { method: 'GET', route: '/packages', allow: ['agency'] },
+  { method: 'POST', route: '/packages/:id/revoke', url: '/packages/p_lumiere/revoke', allow: ['agency'], why: 'only the agency that made it' },
+  { method: 'POST', route: '/packages/:id/revoke', url: '/packages/p_unknown/revoke', allow: [], why: 'unknown packages are 404' },
 
   { method: 'GET', route: '/threads', allow: SIGNED },
   { method: 'GET', route: '/threads/:id', url: '/threads/t_bank', allow: ['talent', 'agency', 'company'], why: 'participants only' },

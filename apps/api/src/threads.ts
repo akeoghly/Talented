@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from './db';
 import { castingRoles, castings, messages, threads, users } from './db/schema';
 import { newId } from './ids';
@@ -10,13 +10,16 @@ export async function orgUserIds(db: Db, orgIds: Array<string | null | undefined
   return rows.map((r) => r.id);
 }
 
+/** Uses the GIN index on participant_ids. */
+const includes = (userId: string) => sql`${threads.participantIds} @> ${JSON.stringify([userId])}::jsonb`;
+
 /**
  * One thread per talent per casting. Participants: the talent, the posting
  * organisation's team and, when linked, the talent's agency (agency in the chat).
  */
 export async function ensureCastingThread(db: Db, opts: { castingId: string; roleId: string; talentId: string; agencyId?: string | null }) {
-  const existing = await db.select().from(threads).where(and(eq(threads.kind, 'casting'), eq(threads.castingId, opts.castingId)));
-  const found = existing.find((t) => t.participantIds.includes(opts.talentId));
+  const existing = await db.select().from(threads).where(and(eq(threads.kind, 'casting'), eq(threads.castingId, opts.castingId), includes(opts.talentId))).limit(1);
+  const found = existing[0];
   const [c] = await db.select().from(castings).where(eq(castings.id, opts.castingId));
   const [r] = await db.select().from(castingRoles).where(eq(castingRoles.id, opts.roleId));
   const participants = [opts.talentId, ...(await orgUserIds(db, [c?.postedByOrgId, opts.agencyId]))];
@@ -35,9 +38,9 @@ export async function ensureCastingThread(db: Db, opts: { castingId: string; rol
 }
 
 export async function ensureRepresentationThread(db: Db, talentId: string, agencyId: string, agencyName: string) {
-  const all = await db.select().from(threads).where(eq(threads.kind, 'representation'));
+  const all = await db.select().from(threads).where(and(eq(threads.kind, 'representation'), includes(talentId)));
   const agents = await orgUserIds(db, [agencyId]);
-  const found = all.find((t) => t.participantIds.includes(talentId) && agents.some((a) => t.participantIds.includes(a)));
+  const found = all.find((t) => agents.some((a) => t.participantIds.includes(a)));
   if (found) return found.id;
   const id = newId('t');
   await db.insert(threads).values({ id, kind: 'representation', subject: agencyName, participantIds: [talentId, ...agents] });

@@ -3,6 +3,7 @@ import { inArray } from 'drizzle-orm';
 import type { Config } from './config';
 import type { Db } from './db';
 import { notifications, pushTokens } from './db/schema';
+import { withoutValues } from './http';
 import { newId } from './ids';
 import { dataGovAcraLookup, type AcraLookup } from './acra';
 
@@ -77,6 +78,7 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
     }
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: { 'content-type': 'application/json', authorization: `Bearer ${config.email.apiKey}` },
       body: JSON.stringify({ from: config.email.from, to: [to], subject, text, ...(html ? { html } : {}) }),
     });
@@ -91,19 +93,26 @@ export function createServices(db: Db, config: Config, log: FastifyBaseLogger): 
       if (!config.pushEnabled) return;
       const tokens = await db.select().from(pushTokens).where(inArray(pushTokens.userId, ids));
       if (!tokens.length) return;
-      const res = await fetch('https://exp.host/--/api/v2/push/send', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(tokens.map((t) => ({ to: t.token, title: notice.title, body: notice.body, data: { link: notice.link } }))),
-      });
-      if (!res.ok) {
-        log.warn({ status: res.status }, 'push send failed');
-        return;
+      // Expo takes 100 at a time. The in-app notification is saved by now, so a push that
+      // fails or is slow is logged and never fails the request that caused it.
+      for (let i = 0; i < tokens.length; i += 100) {
+        const batch = tokens.slice(i, i + 100);
+        try {
+          const res = await fetch('https://exp.host/--/api/v2/push/send', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            signal: AbortSignal.timeout(5000),
+            body: JSON.stringify(batch.map((t) => ({ to: t.token, title: notice.title, body: notice.body, data: { link: notice.link } }))),
+          });
+          if (!res.ok) { log.warn({ status: res.status }, 'push send failed'); continue; }
+          // Tokens Expo reports as no longer registered are deleted at once (F18).
+          const tickets = ((await res.json().catch(() => ({}))) as { data?: Array<{ status: string; details?: { error?: string } }> }).data ?? [];
+          const dead = batch.filter((_t, j) => tickets[j]?.details?.error === 'DeviceNotRegistered').map((t) => t.token);
+          if (dead.length) await db.delete(pushTokens).where(inArray(pushTokens.token, dead));
+        } catch (err) {
+          log.warn({ err: withoutValues(err) }, 'push send failed');
+        }
       }
-      // Tokens Expo reports as no longer registered are deleted at once (F18).
-      const tickets = ((await res.json().catch(() => ({}))) as { data?: Array<{ status: string; details?: { error?: string } }> }).data ?? [];
-      const dead = tokens.filter((_t, i) => tickets[i]?.details?.error === 'DeviceNotRegistered').map((t) => t.token);
-      if (dead.length) await db.delete(pushTokens).where(inArray(pushTokens.token, dead));
     },
     async sendCode(email, code, info) {
       const where = info && (info.device || info.location) ? `Requested from ${[info.device, info.location].filter(Boolean).join(', near ')}.` : null;

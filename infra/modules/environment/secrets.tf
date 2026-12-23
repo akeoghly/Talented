@@ -20,12 +20,19 @@ resource "random_password" "edge" {
   special = false
 }
 
+# Lets the website prove itself to the API (apps/api/src/app.ts identifyCaller).
+resource "random_password" "web" {
+  length  = 48
+  special = false
+}
+
 locals {
   api_secrets = merge(
     {
       DATABASE_URL         = local.app_database_url
       JWT_SECRET           = random_password.jwt.result
       CODE_PEPPER          = random_password.pepper.result
+      WEB_SECRET           = random_password.web.result
       RESEND_API_KEY       = var.resend_api_key
       R2_ACCESS_KEY_ID     = cloudflare_account_token.r2.id
       R2_SECRET_ACCESS_KEY = sha256(cloudflare_account_token.r2.value)

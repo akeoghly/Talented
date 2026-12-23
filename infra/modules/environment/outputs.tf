@@ -84,6 +84,15 @@ output "wif_condition" {
   value = google_iam_workload_identity_pool_provider.github.attribute_condition
 }
 
+output "web_origin_hosts" {
+  description = "Every host the website answers on (root edge.tf)."
+  value       = [for h in [var.hosts.web, var.hosts.admin, var.hosts.www] : h if h != null]
+}
+
+output "log_exclusion_filter" {
+  value = google_logging_project_exclusion.urls_with_keys.filter
+}
+
 output "cloudflare_dns_record_proxied" {
   value = alltrue([for r in values(cloudflare_dns_record.cloud_run) : r.proxied])
 }

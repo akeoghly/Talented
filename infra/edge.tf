@@ -27,13 +27,13 @@ resource "cloudflare_managed_transforms" "location" {
   managed_response_headers = []
 }
 
-# The edge secret: Cloudflare adds it to every request for an API host, and the API
-# refuses requests without it (apps/api/src/app.ts edgeOnly). A client's own value
+# The edge secret: Cloudflare adds it to every request for the API and the website, and
+# both refuse requests without it (apps/api/src/app.ts edgeOnly, apps/web/proxy.ts). A client's own value
 # is overwritten, never passed on.
 locals {
   edge_rules = concat(
-    var.edge_enabled.staging ? [{ host = module.staging.api_host, secret = module.staging.edge_secret }] : [],
-    var.edge_enabled.production ? [{ host = module.production.api_host, secret = module.production.edge_secret }] : [],
+    var.edge_enabled.staging ? [for h in concat([module.staging.api_host], module.staging.web_origin_hosts) : { host = h, secret = module.staging.edge_secret }] : [],
+    var.edge_enabled.production ? [for h in concat([module.production.api_host], module.production.web_origin_hosts) : { host = h, secret = module.production.edge_secret }] : [],
   )
 }
 

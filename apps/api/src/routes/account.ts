@@ -14,6 +14,7 @@ import {
 import { HttpError, parse } from '../http';
 import { iso } from '../ids';
 import { DAY, enforce } from '../ratelimit';
+import { closeCastings } from './admin';
 
 /** Days between asking to delete an account and the data being erased (F14). */
 export const DELETION_GRACE_DAYS = 14;
@@ -105,7 +106,7 @@ export async function exportFor(db: Db, userId: string) {
  */
 export async function purgeDueAccounts(db: Db, media: MediaStore, now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - DELETION_GRACE_DAYS * DAY).toISOString();
-  const due = await db.select({ id: users.id, email: users.email }).from(users)
+  const due = await db.select({ id: users.id, email: users.email, orgId: users.orgId }).from(users)
     .where(and(isNotNull(users.deletionRequestedAt), lte(users.deletionRequestedAt, cutoff), isNull(users.deletedAt)));
   for (const u of due) {
     // Photo files first: if storage fails, nothing else is touched and the next run tries again.
@@ -135,6 +136,11 @@ export async function purgeDueAccounts(db: Db, media: MediaStore, now = new Date
         adultConfirmedAt: null, status: 'deleted', deletedAt: now.toISOString(),
       }).where(eq(users.id, u.id));
     });
+    // An organisation with nobody left can't answer applicants, so its castings close.
+    if (u.orgId) {
+      const [left] = await db.select({ id: users.id }).from(users).where(and(eq(users.orgId, u.orgId), ne(users.status, 'deleted'))).limit(1);
+      if (!left) await closeCastings(db, u.orgId);
+    }
     await audit(db, { actorType: 'system', action: 'account.purged', subjectType: 'user', subjectId: u.id });
   }
   return due.length;

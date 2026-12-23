@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { messageInputSchema, screenMessage } from '@talented/core';
+import { and, count, desc, eq, gt, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { isoDate, messageInputSchema, screenMessage } from '@talented/core';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { currentUser } from '../context';
@@ -47,6 +47,12 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     if (blocked.size) throw forbidden('You can’t send messages in this conversation because someone in it is blocked.', 'blocked');
   }
 
+  /** Notifications show on lock screens and are kept 90 days, so they name the sender and never quote the message (§4.10). */
+  async function senderName(user: { name: string; orgId: string | null }) {
+    const [org] = user.orgId ? await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.id, user.orgId)) : [];
+    return org?.name || user.name || 'someone on talented';
+  }
+
   app.get('/threads', async (req) => {
     const user = await currentUser(ctx, req);
     const all = await db.select({ t: threads, c: castings }).from(threads).leftJoin(castings, eq(castings.id, threads.castingId))
@@ -54,16 +60,26 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!all.length) return [];
     const ids = all.map((x) => x.t.id);
     const blocked = await blockedAmong(ctx, user.id, [...new Set(all.flatMap((x) => x.t.participantIds))].filter((p) => p !== user.id));
-    const msgs = (await db.select().from(messages).where(inArray(messages.threadId, ids)).orderBy(desc(messages.createdAt)))
-      .filter((m) => shown(m, user.id, blocked));
-    const reads = await db.select().from(threadReads).where(and(eq(threadReads.userId, user.id), inArray(threadReads.threadId, ids)));
+    // The app asks for this every 20 seconds, so the database picks the latest message and
+    // counts the unread ones; no conversation is loaded in full. Same rule as shown() above.
+    const canSee = or(eq(messages.senderId, user.id), and(
+      or(eq(messages.held, false), isNull(messages.review), ne(messages.review, 'denied')),
+      blocked.size ? notInArray(messages.senderId, [...blocked]) : undefined,
+    ));
+    const latest = await db.selectDistinctOn([messages.threadId]).from(messages).where(and(inArray(messages.threadId, ids), canSee))
+      .orderBy(messages.threadId, desc(messages.createdAt));
+    const unreadRows = await db.select({ threadId: messages.threadId, n: count() }).from(messages)
+      .leftJoin(threadReads, and(eq(threadReads.threadId, messages.threadId), eq(threadReads.userId, user.id)))
+      .where(and(inArray(messages.threadId, ids), ne(messages.senderId, user.id), canSee, or(isNull(threadReads.readAt), gt(messages.createdAt, threadReads.readAt))))
+      .groupBy(messages.threadId);
+    const lastOf = new Map(latest.map((m) => [m.threadId, m]));
+    const unreadOf = new Map(unreadRows.map((r) => [r.threadId, r.n]));
     const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind, verified: orgs.verification })
       .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, [...new Set(all.flatMap((x) => x.t.participantIds))]));
     return all.map(({ t, c }) => {
-      const last = msgs.find((m) => m.threadId === t.id);
-      const readAt = reads.find((r) => r.threadId === t.id)?.readAt;
+      const last = lastOf.get(t.id);
       const others = people.filter((p) => t.participantIds.includes(p.id) && p.id !== user.id);
-      const unread = msgs.filter((m) => m.threadId === t.id && m.senderId !== user.id && (!readAt || m.createdAt > readAt)).length;
+      const unread = unreadOf.get(t.id) ?? 0;
       return {
         id: t.id,
         kind: t.kind,
@@ -75,7 +91,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
         needsReply: !!last && last.senderId !== user.id && last.kind !== 'status' && !last.held,
         heldOnly: !!last && last.held && last.senderId !== user.id,
       };
-    }).sort((a, b) => (b.last?.createdAt ?? '').localeCompare(a.last?.createdAt ?? ''));
+    }).sort((a, b) => (b.last?.createdAt ?? '').localeCompare(a.last?.createdAt ?? '')).slice(0, 200);
   });
 
   app.get('/threads/:id', async (req) => {
@@ -83,7 +99,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     const { id } = req.params as { id: string };
     const t = await myThread(user.id, id);
     const blocked = await blockedAmong(ctx, user.id, t.participantIds.filter((p) => p !== user.id));
-    const rows = (await db.select().from(messages).where(eq(messages.threadId, id)).orderBy(asc(messages.createdAt)))
+    const rows = (await db.select().from(messages).where(eq(messages.threadId, id)).orderBy(desc(messages.createdAt)).limit(500)).reverse()
       .filter((m) => shown(m, user.id, blocked));
     const people = await db.select({ id: users.id, name: users.name, orgName: orgs.name, orgKind: orgs.kind })
       .from(users).leftJoin(orgs, eq(orgs.id, users.orgId)).where(inArray(users.id, t.participantIds));
@@ -114,7 +130,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     await db.insert(messages).values({ id: msgId, threadId: id, senderId: user.id, kind: 'text', body, held: screen.hold, heldReasons: screen.hold ? screen.reasons : null });
     if (screen.hold) await countSpike(db, ctx.monitor, 'held_messages');
     if (!screen.hold) {
-      await services.notify(t.participantIds.filter((p) => p !== user.id), { title: user.name || 'New message', body: body.slice(0, 120), link: `/thread/${id}` });
+      await services.notify(t.participantIds.filter((p) => p !== user.id), { title: `New message from ${await senderName(user)}`, body: t.subject, link: `/thread/${id}` });
     }
     return { id: msgId, held: screen.hold, heldReasons: screen.reasons };
   });
@@ -131,12 +147,18 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     await assertNoBlock(user.id, t.participantIds);
     await enforce(db, `msg:${user.id}`, 60, HOUR, 'You’re sending a lot of messages. Please wait a little.');
     const input = parse(z.object({
-      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/),
-      durationMinutes: z.number().int().min(5).max(480), area: z.string().min(2).max(60), address: z.string().min(5).max(200),
+      date: isoDate, time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 14:30'),
+      durationMinutes: z.number().int().min(5).max(480), area: z.string().trim().min(2).max(60), address: z.string().trim().min(5).max(200),
     }), req.body);
+    // The same screening as a message: an invite can't ask for money either. It's refused, not
+    // held, because a held invite would look like a missed callback.
+    if (screenMessage(`${input.area}\n${input.address}`).hold) {
+      await countSpike(db, ctx.monitor, 'held_messages');
+      throw new HttpError(400, 'screened', 'An invite can only hold the time and place. Talent never pay to attend a callback.');
+    }
     const msgId = newId('m');
     await db.insert(messages).values({ id: msgId, threadId: id, senderId: user.id, kind: 'callback_invite', body: 'Callback invite', invite: { ...input, state: 'pending' } });
-    await services.notify(t.participantIds.filter((p) => p !== user.id), { title: 'Callback invite', body: `${input.date} ${input.time} · ${input.area}`, link: `/thread/${id}` });
+    await services.notify(t.participantIds.filter((p) => p !== user.id), { title: `Callback invite from ${await senderName(user)}`, body: 'Open talented for the time and place.', link: `/thread/${id}` });
     return { id: msgId };
   });
 
@@ -150,7 +172,9 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     // Only the talent answers, not their agency on their behalf.
     if (m.senderId === user.id || user.orgId) throw forbidden('The talent responds to an invite.');
     if (m.invite.state !== 'pending') throw new HttpError(409, 'already_answered', 'This invite has already been answered.');
-    await db.update(messages).set({ invite: { ...m.invite, state: response } }).where(eq(messages.id, id));
+    const answered = await db.update(messages).set({ invite: { ...m.invite, state: response } })
+      .where(and(eq(messages.id, id), sql`${messages.invite}->>'state' = 'pending'`)).returning({ id: messages.id });
+    if (!answered.length) throw new HttpError(409, 'already_answered', 'This invite has already been answered.');
     await db.insert(messages).values({ id: newId('m'), threadId: m.threadId, senderId: user.id, kind: 'status', body: response === 'confirmed' ? 'Callback confirmed' : 'Asked for another time' });
     await services.notify(t.participantIds.filter((p) => p !== user.id), { title: response === 'confirmed' ? 'Callback confirmed' : 'Callback: another time asked', body: t.subject, link: `/thread/${t.id}` });
     return { ok: true, address: response === 'confirmed' ? m.invite.address : null };

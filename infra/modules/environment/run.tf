@@ -135,6 +135,25 @@ resource "google_cloud_run_v2_service" "web" {
         name  = "APP_ENV"
         value = var.env
       }
+      # Which entry of X-Forwarded-For is the visitor: the same count as the API's.
+      env {
+        name  = "TRUST_PROXY"
+        value = local.api_env.TRUST_PROXY
+      }
+      # These two are plain variables, not Secret Manager entries: the free tier holds 6
+      # versions and 5 are used. Only you and the deployer can read them, and the deployer
+      # could read a mounted secret anyway by deploying code that prints it.
+      env {
+        name  = "WEB_SECRET"
+        value = random_password.web.result
+      }
+      dynamic "env" {
+        for_each = var.edge_enabled ? [random_password.edge.result] : []
+        content {
+          name  = "EDGE_SECRET"
+          value = env.value
+        }
+      }
       dynamic "env" {
         for_each = var.sentry_dsn == null ? [] : [var.sentry_dsn]
         content {
@@ -318,4 +337,17 @@ resource "google_cloud_run_domain_mapping" "hosts" {
   spec {
     route_name = each.value
   }
+}
+
+# ---- Request logs ----
+
+# Cloud Run logs every full URL by itself, and three kinds of URL hold a key: client
+# package links (/p/ and /public/packages/), "This wasn't me" links (/not-me) and signed
+# photo links (/media/). The API's own log redacts them; this keeps Google's copy out too.
+resource "google_logging_project_exclusion" "urls_with_keys" {
+  project     = var.project_id
+  name        = "urls-with-keys"
+  description = "Cloud Run request logs for URLs that hold an access token"
+  filter      = "resource.type=\"cloud_run_revision\" AND logName:\"run.googleapis.com%2Frequests\" AND httpRequest.requestUrl=~\"/(p|public/packages|not-me|media)([/?]|$)\""
+  depends_on  = [google_project_service.apis]
 }

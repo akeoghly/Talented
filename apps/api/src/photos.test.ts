@@ -129,7 +129,7 @@ describe('photo uploads (B6)', () => {
 });
 
 describe('who sees photos (B6)', () => {
-  it('shows them to the talent’s verified agency, and placeholders once it isn’t verified', async () => {
+  it('shows them to the talent’s verified agency, and nothing at all once it isn’t verified', async () => {
     const roster = async () => (await h.app.inject({ method: 'GET', url: '/agency/roster', headers: auth(h.token('agency')) })).json();
     const daniel = (r: { talent: Array<{ id: string; photo: string | null }> }) => r.talent.find((x) => x.id === 'u_daniel')!;
     expect(daniel(await roster()).photo).toMatch(/\/media\/photos\/u_daniel\//);
@@ -138,7 +138,8 @@ describe('who sees photos (B6)', () => {
 
     await h.handle.db.execute(sql`update orgs set verification = 'pending' where id = 'org_starlight'`);
     try {
-      expect(daniel(await roster()).photo).toBeNull();
+      expect((await roster()).talent).toEqual([]);
+      expect((await h.app.inject({ method: 'GET', url: '/agency/roster/u_daniel', headers: auth(h.token('agency')) })).statusCode).toBe(403);
     } finally {
       await h.handle.db.execute(sql`update orgs set verification = 'verified' where id = 'org_starlight'`);
     }

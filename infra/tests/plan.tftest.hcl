@@ -118,12 +118,16 @@ run "edge_on_adds_the_secret_everywhere_it_is_needed" {
   }
 
   assert {
-    condition     = length(cloudflare_ruleset.edge_secret) == 1 && length(cloudflare_ruleset.edge_secret[0].rules) == 1
-    error_message = "One edge secret rule, for production's API only."
+    condition     = length(cloudflare_ruleset.edge_secret) == 1 && length(cloudflare_ruleset.edge_secret[0].rules) == 4
+    error_message = "One edge secret rule for each production host: API, website, admin and www."
   }
   assert {
-    condition     = cloudflare_ruleset.edge_secret[0].rules[0].expression == "(http.host eq \"api.talented.sg\")"
-    error_message = "The rule must match the production API host exactly."
+    condition     = toset([for r in cloudflare_ruleset.edge_secret[0].rules : r.expression]) == toset([for h in ["api.talented.sg", "talented.sg", "admin.talented.sg", "www.talented.sg"] : "(http.host eq \"${h}\")"])
+    error_message = "Each rule must match one production host exactly."
+  }
+  assert {
+    condition     = contains(module.production.web_env_names, "EDGE_SECRET") && !contains(module.staging.web_env_names, "EDGE_SECRET")
+    error_message = "The website demands the edge secret only once Cloudflare sends it."
   }
   assert {
     condition     = strcontains(module.production.api_env_file_keys, "EDGE_SECRET") && module.production.api_env.TRUST_PROXY == "2"
@@ -132,6 +136,19 @@ run "edge_on_adds_the_secret_everywhere_it_is_needed" {
   assert {
     condition     = module.production.cloudflare_dns_record_proxied && !module.staging.cloudflare_dns_record_proxied
     error_message = "Only production is proxied."
+  }
+}
+
+run "website_and_api_share_a_secret_and_links_stay_out_of_logs" {
+  command = apply
+
+  assert {
+    condition     = strcontains(module.production.api_env_file_keys, "WEB_SECRET") && contains(module.production.web_env_names, "WEB_SECRET") && contains(module.production.web_env_names, "TRUST_PROXY")
+    error_message = "The API refuses to start without WEB_SECRET, and the website must send the same one."
+  }
+  assert {
+    condition     = strcontains(module.production.log_exclusion_filter, "public/packages") && strcontains(module.production.log_exclusion_filter, "not-me") && strcontains(module.production.log_exclusion_filter, "media")
+    error_message = "Google's request logs mustn't keep URLs that hold an access token."
   }
 }
 

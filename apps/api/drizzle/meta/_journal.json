@@ -64,6 +64,13 @@
       "when": 1797826893003,
       "tag": "0008_terms_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797997857091,
+      "tag": "0009_phase_c_hardening",
+      "breakpoints": true
     }
   ]
 }

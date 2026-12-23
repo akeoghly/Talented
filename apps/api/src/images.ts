@@ -21,6 +21,16 @@ const MIN_SHORT_SIDE = 400;
 const FULL_EDGE = 1600;
 const THUMB_EDGE = 480;
 
+// A 50-megapixel photo takes about 150 MB once decoded and the server has 512 MB, so photos
+// are decoded one after another and libvips keeps nothing between them.
+sharp.cache(false);
+let last: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(work: () => Promise<T>): Promise<T> {
+  const mine = last.then(work, work);
+  last = mine.catch(() => undefined);
+  return mine;
+}
+
 export interface ProcessedPhoto {
   full: Buffer;
   thumb: Buffer;
@@ -53,7 +63,7 @@ export async function processPhoto(input: Buffer): Promise<ProcessedPhoto> {
       .toColourspace('srgb')
       .jpeg({ quality, mozjpeg: true })
       .toBuffer({ resolveWithObject: true });
-    const [full, thumb] = await Promise.all([encode(FULL_EDGE, 82), encode(THUMB_EDGE, 78)]);
+    const [full, thumb] = await oneAtATime(async () => [await encode(FULL_EDGE, 82), await encode(THUMB_EDGE, 78)] as const);
     return { full: full.data, thumb: thumb.data, width: full.info.width, height: full.info.height };
   } catch {
     throw unusable('That photo couldn’t be processed. Try another one.');

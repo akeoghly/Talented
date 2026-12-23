@@ -1,12 +1,12 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { DEMO_ACCOUNTS, orgSignUpSchema, signInSchema, talentSignUpSchema, verifyCodeSchema, isAdult, MIN_AGE, talentSettingsSchema } from '@talented/core';
 import { z } from 'zod';
 import type { Ctx } from '../context';
 import { currentUser, requireRole } from '../context';
 import { orgs, pushTokens, representations, sessions, signInCodes, talentProfiles, users } from '../db/schema';
-import { conflict, HttpError, notFound, parse } from '../http';
+import { conflict, HttpError, notFound, parse, withoutValues } from '../http';
 import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey } from '../ratelimit';
 import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
 import { checkAcra } from './admin';
@@ -37,7 +37,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     await countSpike(db, ctx.monitor, 'code_requests');
     const slow = 'Too many codes requested. Please wait a little and try again.';
     // Limits stop code guessing by re-requesting, and stop the endpoint being used to flood an inbox (F3).
-    await enforce(db, `code:ip:${req.ip}`, 20, HOUR, slow);
+    await enforce(db, `code:ip:${req.client.key}`, 20, HOUR, slow);
     await enforce(db, `code:15m:${who(normalized)}`, 3, 15 * MINUTE, slow);
     await enforce(db, `code:day:${who(normalized)}`, 10, DAY, slow);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -59,7 +59,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   // owner; the website asks them to confirm, so a mail scanner opening it does nothing.
   app.post('/auth/not-me', async (req) => {
     const { token } = parse(z.object({ token: z.string().min(20).max(600) }), req.body);
-    await enforce(db, `not-me:ip:${req.ip}`, 20, HOUR);
+    await enforce(db, `not-me:ip:${req.client.key}`, 20, HOUR);
     const email = openNotMeToken(config.codePepper, token);
     if (!email) throw new HttpError(400, 'link_expired', 'This link has expired or isn’t complete. Sign in and use Sign out everywhere in your account settings.');
     await db.delete(signInCodes).where(eq(signInCodes.email, email));
@@ -75,15 +75,21 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/auth/verify', async (req, reply) => {
     const { email, code, deviceLabel } = parse(verifyCodeSchema.extend({ deviceLabel: z.string().trim().max(60).optional() }), req.body);
     const normalized = email.toLowerCase();
-    await enforce(db, `verify:ip:${req.ip}`, 60, HOUR);
+    await enforce(db, `verify:ip:${req.client.key}`, 60, HOUR);
     const locked = await blockedFor(db, `lock:${who(normalized)}`);
     if (locked) throw new HttpError(429, 'locked', 'Sign-in is paused for this email after too many wrong codes. Try again later.', locked);
-    const [row] = await db.select().from(signInCodes).where(eq(signInCodes.email, normalized));
-    if (!row || new Date(row.expiresAt).getTime() < Date.now()) throw new HttpError(400, 'code_expired', 'That code has expired. Ask for a new one.');
-    if (row.attempts >= MAX_ATTEMPTS) throw new HttpError(429, 'too_many_attempts', 'Too many tries. Ask for a new code.');
+    const expired = () => new HttpError(400, 'code_expired', 'That code has expired. Ask for a new one.');
+    // Take one of the five tries before comparing, in one statement. Counting afterwards
+    // let requests sent at the same moment all read the same count (finding P2).
+    const [row] = await db.update(signInCodes).set({ attempts: sql`${signInCodes.attempts} + 1` })
+      .where(and(eq(signInCodes.email, normalized), lt(signInCodes.attempts, MAX_ATTEMPTS), gt(signInCodes.expiresAt, new Date().toISOString()))).returning();
+    if (!row) {
+      const [spent] = await db.select({ expiresAt: signInCodes.expiresAt }).from(signInCodes).where(eq(signInCodes.email, normalized));
+      if (!spent || new Date(spent.expiresAt).getTime() <= Date.now()) throw expired();
+      throw new HttpError(429, 'too_many_attempts', 'Too many tries. Ask for a new code.');
+    }
     const ok = timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(codeHash(normalized, code)));
     if (!ok) {
-      await db.update(signInCodes).set({ attempts: row.attempts + 1 }).where(eq(signInCodes.email, normalized));
       await countSpike(db, ctx.monitor, 'failed_codes');
       // Failures count per email across codes, so asking for a new code doesn't reset them.
       const failures = await hit(db, `verify-fail:${who(normalized)}`, MAX_FAILURES_PER_DAY, DAY);
@@ -95,11 +101,14 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       }
       throw new HttpError(400, 'wrong_code', 'That code isn’t right.');
     }
-    await db.delete(signInCodes).where(eq(signInCodes.email, normalized));
+    // Whoever deletes the code gets the session, so one code can't start two.
+    const used = await db.delete(signInCodes).where(and(eq(signInCodes.email, normalized), eq(signInCodes.codeHash, row.codeHash))).returning({ email: signInCodes.email });
+    if (!used.length) throw expired();
     await clear(db, `verify-fail:${who(normalized)}`);
     let [user] = await db.select().from(users).where(eq(users.email, normalized));
     if (!user) {
-      [user] = await db.insert(users).values({ id: newId('u'), email: normalized, roles: [] }).returning();
+      await db.insert(users).values({ id: newId('u'), email: normalized, roles: [] }).onConflictDoNothing({ target: users.email });
+      [user] = await db.select().from(users).where(eq(users.email, normalized));
     }
     if (user!.status !== 'active') throw new HttpError(403, 'account_unavailable', 'This account isn’t available. Contact support@talented.sg.');
     return deliverSession(config, req, reply, { ...(await startSession(ctx, user!.id, deviceLabel)), isNew: user!.roles.length === 0 });
@@ -115,7 +124,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   app.post('/auth/refresh', async (req, reply) => {
-    await enforce(db, `refresh:ip:${req.ip}`, 120, HOUR);
+    await enforce(db, `refresh:ip:${req.client.key}`, 120, HOUR);
     const token = z.string().min(20).max(100);
     // Web clients send the token in the cookie (F6); native apps in the body.
     const web = isWebClient(req);
@@ -186,8 +195,14 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       await tx.insert(orgs).values({ id, kind: input.kind, name: input.name, uen, verification: 'pending', divisions: input.kind === 'agency' ? [] : null });
       await tx.update(users).set({ orgId: id, name: user.name || input.yourName, roles: [...new Set([...user.roles, input.kind])], termsVersion: input.termsVersion, termsAcceptedAt: new Date().toISOString() }).where(eq(users.id, user.id));
     });
-    // The ACRA lookup runs in the background; the admin page shows its result.
-    void checkAcra(ctx, id).catch((err) => req.log.warn({ err }, 'ACRA check failed'));
+    // The admin page shows the ACRA result. Cloud Run stops the CPU once a response is sent, so
+    // this waits a few seconds rather than running on after it; the hourly job finishes slow ones.
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      checkAcra(ctx, id).catch((err) => req.log.warn({ err: withoutValues(err) }, 'ACRA check failed')),
+      new Promise((done) => { timer = setTimeout(done, 4000); }),
+    ]);
+    clearTimeout(timer);
     return { id, verification: 'pending' };
   });
 
@@ -216,7 +231,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.post('/me/push-token', async (req) => {
     const user = await currentUser(ctx, req);
-    const { token, platform } = parse(z.object({ token: z.string().min(10).max(300), platform: z.enum(['ios', 'android']) }), req.body);
+    const { token, platform } = parse(z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[[\w-]{1,100}\]$/, 'Not a push token'), platform: z.enum(['ios', 'android']) }), req.body);
     const sessionId = req.authUser!.sid;
     await db.insert(pushTokens).values({ token, platform, userId: user.id, sessionId }).onConflictDoUpdate({ target: pushTokens.token, set: { userId: user.id, sessionId } });
     return { ok: true };

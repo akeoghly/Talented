@@ -14,6 +14,7 @@ const production = {
   R2_BUCKET: 'talented-media-prod',
   R2_ACCESS_KEY_ID: 'key-id',
   R2_SECRET_ACCESS_KEY: 'key-secret',
+  WEB_SECRET: 'w'.repeat(40),
 };
 
 const refuses = (env: Record<string, string | undefined>, match: RegExp) => {
@@ -63,6 +64,8 @@ describe('configuration is secure by default (F1, F2)', () => {
       refuses({ ...base, CODE_PEPPER: S }, /different from JWT_SECRET/);
       refuses({ ...base, DATABASE_URL: undefined }, /DATABASE_URL is required/);
       refuses({ ...base, RESEND_API_KEY: undefined }, /RESEND_API_KEY is required/);
+      refuses({ ...base, WEB_SECRET: undefined }, /WEB_SECRET is required/);
+      refuses({ ...base, WEB_SECRET: 'short' }, /at least 32/);
       refuses({ ...base, CORS_ORIGINS: undefined }, /CORS_ORIGINS must list/);
       refuses({ ...base, CORS_ORIGINS: 'http://talented.sg' }, /must be an https origin/);
       refuses({ ...base, PGLITE_DIR: '/tmp/x' }, /PGLITE_DIR is for local/);

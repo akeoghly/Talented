@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { adminApi } from '@/lib/admin';
+import { adminApi, flashMessage } from '@/lib/admin';
 import { act, signOut } from './actions';
 
 interface Overview { admin: string; pendingOrgs: number; openReports: number; heldMessages: number; activeUsers: number }
@@ -33,6 +33,7 @@ function Act({ tab, action, id, label, kind = 'ghost', note, status }: { tab: st
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ tab?: string; status?: string; error?: string; done?: string }> }) {
   const q = await searchParams;
+  const error = await flashMessage(q.error);
   const tab = TABS.some(([t]) => t === q.tab) ? q.tab! : 'orgs';
   const o = await adminApi<Overview>('/admin/overview');
   return (
@@ -53,7 +54,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <nav className="adm-tabs">
           {TABS.map(([t, label]) => <Link key={t} href={`/admin?tab=${t}`} aria-current={t === tab ? 'page' : undefined}>{label}</Link>)}
         </nav>
-        {q.error ? <p className="adm-msg err">{q.error}</p> : q.done ? <p className="adm-msg ok">Done.</p> : null}
+        {error ? <p className="adm-msg err" role="alert">{error}</p> : q.done ? <p className="adm-msg ok">Done.</p> : null}
         {tab === 'orgs' ? <Orgs status={q.status} /> : tab === 'reports' ? <Reports /> : tab === 'held' ? <HeldMessages /> : <AuditLog />}
       </main>
     </>

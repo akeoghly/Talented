@@ -3,22 +3,28 @@
 import { cookies } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { ADMIN_COOKIE, ENROL_COOKIE, adminApi, adminAuth, cookieOptions } from '@/lib/admin';
+import { ADMIN_COOKIE, ENROL_COOKIE, FLASH_COOKIE, adminApi, adminAuth, cookieOptions, readEnrolCookie } from '@/lib/admin';
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const back = (q: Record<string, string>) => `/admin/sign-in?${new URLSearchParams(q)}`;
 
+/** Error text travels in a cookie: text in the address could be written by whoever sent you the link. */
+async function flash(message: string) {
+  (await cookies()).set(FLASH_COOKIE, message.slice(0, 300), cookieOptions(30));
+  return '1';
+}
+
 export async function requestCode(form: FormData) {
   const email = str(form, 'email').toLowerCase();
   const r = await adminAuth('/admin/auth/code', { email });
-  redirect(back(r.ok ? { step: 'code', email } : { error: r.message }));
+  redirect(back(r.ok ? { step: 'code', email } : { error: await flash(r.message) }));
 }
 
 export async function verify(form: FormData) {
   const email = str(form, 'email').toLowerCase();
   const r = await adminAuth<{ token?: string; expiresIn?: number; enrol?: { token: string; secret: string; uri: string } }>(
     '/admin/auth/verify', { email, code: str(form, 'code'), totp: str(form, 'totp') || undefined });
-  if (!r.ok) redirect(back({ step: 'code', email, error: r.message }));
+  if (!r.ok) redirect(back({ step: 'code', email, error: await flash(r.message) }));
   const jar = await cookies();
   if (r.data.enrol) {
     // Held only for the 10-minute set-up, in an HttpOnly cookie, to draw the QR code.
@@ -31,10 +37,10 @@ export async function verify(form: FormData) {
 
 export async function enrol(form: FormData) {
   const jar = await cookies();
-  const pending = JSON.parse(jar.get(ENROL_COOKIE)?.value ?? '{}') as { email?: string; token?: string };
-  if (!pending.email || !pending.token) redirect(back({ error: 'Set-up expired. Sign in again.' }));
+  const pending = readEnrolCookie(jar.get(ENROL_COOKIE)?.value);
+  if (!pending.email || !pending.token) redirect(back({ error: await flash('Set-up expired. Sign in again.') }));
   const r = await adminAuth<{ token: string; expiresIn: number }>('/admin/auth/enrol', { email: pending.email, token: pending.token, totp: str(form, 'totp') });
-  if (!r.ok) redirect(`/admin/enrol?error=${encodeURIComponent(r.message)}`);
+  if (!r.ok) redirect(`/admin/enrol?error=${await flash(r.message)}`);
   jar.delete({ name: ENROL_COOKIE, path: '/admin' });
   jar.set(ADMIN_COOKIE, r.data.token, cookieOptions(r.data.expiresIn));
   redirect('/admin');
@@ -68,7 +74,7 @@ export async function act(form: FormData) {
   const where = `/admin?tab=${tab}${/^[a-z]{1,20}$/.test(status) ? `&status=${status}` : ''}`;
   // Own keys only, so input like "constructor" can't reach inherited functions.
   const make = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : undefined;
-  if (!make || !/^[A-Za-z0-9_]{1,60}$/.test(id)) redirect(`${where}&error=${encodeURIComponent('Unknown action')}`);
+  if (!make || !/^[A-Za-z0-9_]{1,60}$/.test(id)) redirect(`${where}&error=${await flash('Unknown action')}`);
   const [path, body] = make(id, str(form, 'note'));
   let error = '';
   try {
@@ -78,5 +84,5 @@ export async function act(form: FormData) {
     error = (e as Error).message;
   }
   revalidatePath('/admin');
-  redirect(`${where}${error ? `&error=${encodeURIComponent(error)}` : `&done=${encodeURIComponent(action)}`}`);
+  redirect(`${where}${error ? `&error=${await flash(error)}` : `&done=${encodeURIComponent(action)}`}`);
 }

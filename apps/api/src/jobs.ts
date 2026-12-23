@@ -4,21 +4,24 @@
  * The API server also runs them hourly while it's up, so nothing depends on one trigger.
  */
 import './secretsFile';
-import { loadConfig } from './config';
+import { dataGovAcraLookup } from './acra';
+import { loadConfig, type Config } from './config';
 import { connect, type Db } from './db';
 import { createMediaStore, type MediaStore } from './media';
 import { purgeDueAccounts } from './routes/account';
+import { finishAcraChecks } from './routes/admin';
 import { sweepExpired } from './maintenance';
 import { consoleLog, createMonitor } from './monitoring';
 
-export const JOBS: Record<string, (db: Db, media: MediaStore) => Promise<unknown>> = {
+export const JOBS: Record<string, (db: Db, media: MediaStore, config: Config) => Promise<unknown>> = {
   'purge-accounts': (db, media) => purgeDueAccounts(db, media),
   'sweep-expired': (db) => sweepExpired(db),
+  'acra-checks': (db, _media, config) => finishAcraChecks({ db, services: { acraLookup: config.acraResourceIds.length ? dataGovAcraLookup(config.acraResourceIds) : undefined } }),
 };
 
-export async function runAll(db: Db, media: MediaStore) {
+export async function runAll(db: Db, media: MediaStore, config: Config) {
   const out: Record<string, unknown> = {};
-  for (const [name, job] of Object.entries(JOBS)) out[name] = await job(db, media);
+  for (const [name, job] of Object.entries(JOBS)) out[name] = await job(db, media, config);
   return out;
 }
 
@@ -36,7 +39,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await close();
     process.exit(0);
   }
-  const result = await (async () => name === 'all' ? await runAll(db, media) : (name && Object.hasOwn(JOBS, name) ? await JOBS[name]!(db, media) : undefined))().catch(async (err) => {
+  const result = await (async () => name === 'all' ? await runAll(db, media, config) : (name && Object.hasOwn(JOBS, name) ? await JOBS[name]!(db, media, config) : undefined))().catch(async (err) => {
     monitor.error(err, `job ${name}`);
     await monitor.flush();
     throw err;

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../audit';
 import type { Ctx } from '../context';
@@ -41,7 +41,7 @@ export function safetyRoutes(app: FastifyInstance, ctx: Ctx) {
       if (input.subjectId === user.id) throw badRequest('You can’t report yourself.');
       if (!(await shareThread(user.id, input.subjectId))) throw notFound('That person');
     } else {
-      const [c] = await db.select({ id: castings.id }).from(castings).where(eq(castings.id, input.subjectId));
+      const [c] = await db.select({ id: castings.id }).from(castings).where(and(eq(castings.id, input.subjectId), ne(castings.status, 'draft')));
       if (!c) throw notFound('That casting');
     }
     const id = newId('rep');
@@ -62,6 +62,7 @@ export function safetyRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/blocks', async (req) => {
     const user = await currentUser(ctx, req);
     const { userId } = parse(z.object({ userId: z.string().min(1).max(60) }), req.body);
+    await enforce(db, `blocks:${user.id}`, 100, DAY);
     if (userId === user.id) throw badRequest('You can’t block yourself.');
     const [target] = await db.select({ id: users.id, orgId: users.orgId }).from(users).where(eq(users.id, userId));
     if (!target || !(await shareThread(user.id, userId))) throw notFound('That person');

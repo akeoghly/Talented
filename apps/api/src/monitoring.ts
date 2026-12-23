@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import { SENTRY_DATA_COLLECTION, scrubBreadcrumb, scrubEvent, withoutDroppedIntegrations, scrubText } from '@talented/core';
 import type { Config } from './config';
 import type { Db } from './db';
+import { withoutValues } from './http';
 import { HOUR, hit } from './ratelimit';
 
 /**
@@ -45,7 +46,8 @@ export function createMonitor(config: Config, log: Log, opts: { transport?: Sent
     });
   }
   return {
-    error(err, where) {
+    error(raw, where) {
+      const err = withoutValues(raw);
       log.error({ err, where }, 'unexpected error');
       if (sentry) Sentry.captureException(err, { tags: { where: scrubText(where) } });
     },
@@ -61,7 +63,7 @@ export function createMonitor(config: Config, log: Log, opts: { transport?: Sent
 
 /** A Monitor that only writes to the log: tests, and servers without Sentry. */
 export const logMonitor = (log: Log): Monitor => ({
-  error: (err, where) => log.error({ err, where }, 'unexpected error'),
+  error: (err, where) => log.error({ err: withoutValues(err), where }, 'unexpected error'),
   alert: (message, detail = {}) => log.warn({ alert: true, ...detail }, message),
   flush: async () => {},
 });

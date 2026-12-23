@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, asc, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import {
   APPLY_BLOCK_MESSAGES, castingInputSchema, clientLabel, decideDirectApplication, feeNote, fitReasons, formatSgd,
   usageLong, usageShort, type Casting, type CastingRole,
@@ -8,9 +8,14 @@ import { z } from 'zod';
 import type { Ctx, OrgRow } from '../context';
 import { currentUser, requireOrg } from '../context';
 import { applications, availability, castingRoles, castings, orgs, representations, talentProfiles } from '../db/schema';
-import { badRequest, forbidden, notFound, parse } from '../http';
+import { badRequest, forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, nowIso, today } from '../ids';
 import { DAY, enforce } from '../ratelimit';
+
+/** The most castings in one feed; the soonest to close come first. */
+const FEED_LIMIT = 100;
+export const NEW_ORG_DAYS = 30;
+export const NEW_ORG_OPEN_CASTINGS = 3;
 
 type CastingRow = typeof castings.$inferSelect;
 type RoleRow = typeof castingRoles.$inferSelect;
@@ -59,12 +64,14 @@ export function roleView(r: RoleRow, c: CastingRow) {
 
 export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db } = ctx;
+  /** Castings disappear when their organisation is suspended or loses its verification, old links included. */
+  const fromTrustedOrg = and(eq(orgs.verification, 'verified'), isNull(orgs.suspendedAt));
 
   /** Public casting list and page for the website and shared links: no account, no talent-specific data. */
   app.get('/public/castings', async () => {
     const rows = await db.select({ c: castings, o: orgs }).from(castings)
       .innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso())))
+      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg))
       .orderBy(desc(castings.featured), asc(castings.closesAt)).limit(12);
     const ids = rows.map((r) => r.c.id);
     const roles = ids.length ? await db.select().from(castingRoles).where(inArray(castingRoles.castingId, ids)) : [];
@@ -73,7 +80,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/public/castings/:id', async (req) => {
     const { id } = req.params as { id: string };
-    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(eq(castings.id, id));
+    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg));
     if (!row) throw notFound('That casting');
     const roles = await db.select().from(castingRoles).where(eq(castingRoles.castingId, id));
     return { ...castingView(row.c, row.o), roles: roles.map((r) => roleView(r, row.c)) };
@@ -85,17 +92,13 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
     const { filter } = parse(z.object({ filter: z.enum(['all', 'closing', 'tvc', 'ecom', 'print', 'event']).default('all') }), req.query);
     const rows = await db.select({ c: castings, o: orgs }).from(castings)
       .innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso())))
-      .orderBy(desc(castings.featured), asc(castings.closesAt));
-    const filtered = rows.filter(({ c }) => {
-      if (filter === 'closing') return new Date(c.closesAt).getTime() - Date.now() < 3 * 86400_000;
-      if (filter === 'all') return true;
-      return c.category === filter;
-    });
-    const castingIds = filtered.map((r) => r.c.id);
+      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg,
+        filter === 'closing' ? lt(castings.closesAt, new Date(Date.now() + 3 * 86400_000).toISOString()) : filter === 'all' ? undefined : eq(castings.category, filter)))
+      .orderBy(desc(castings.featured), asc(castings.closesAt)).limit(FEED_LIMIT);
+    const castingIds = rows.map((r) => r.c.id);
     const roles = castingIds.length ? await db.select().from(castingRoles).where(inArray(castingRoles.castingId, castingIds)) : [];
     const ctxTalent = await talentContext(user.id);
-    return filtered.map(({ c, o }) => ({
+    return rows.map(({ c, o }) => ({
       ...castingView(c, o),
       roles: roles.filter((r) => r.castingId === c.id).map((r) => ({ ...roleView(r, c), ...forTalent(ctxTalent, r, c) })),
     }));
@@ -104,7 +107,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/castings/:id', async (req) => {
     const user = await currentUser(ctx, req);
     const { id } = req.params as { id: string };
-    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(eq(castings.id, id));
+    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg));
     if (!row) throw notFound('That casting');
     const roles = await db.select().from(castingRoles).where(eq(castingRoles.castingId, id));
     const ctxTalent = await talentContext(user.id);
@@ -123,6 +126,11 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
       }
     }
     if (new Date(input.closesAt).getTime() <= Date.now()) throw badRequest('The closing date has already passed.');
+    // A new organisation starts small, so a scam that gets past verification reaches fewer people (§4.3).
+    if (Date.now() - new Date(org.verifiedAt ?? org.createdAt).getTime() < NEW_ORG_DAYS * DAY) {
+      const [open] = await db.select({ n: count() }).from(castings).where(and(eq(castings.postedByOrgId, org.id), eq(castings.status, 'open'), gt(castings.closesAt, nowIso())));
+      if (open!.n >= NEW_ORG_OPEN_CASTINGS) throw new HttpError(403, 'new_org_limit', `For your first ${NEW_ORG_DAYS} days you can have ${NEW_ORG_OPEN_CASTINGS} castings open at once. Close one, or write to support@talented.sg if you need more.`);
+    }
     const id = newId('c');
     const { roles, ...casting } = input;
     await db.transaction(async (tx) => {
@@ -148,7 +156,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   /** The organisation's own castings with applicant counts. */
   app.get('/org/castings', async (req) => {
     const { org } = await requireOrg(ctx, req);
-    const rows = await db.select().from(castings).where(eq(castings.postedByOrgId, org.id)).orderBy(desc(castings.createdAt));
+    const rows = await db.select().from(castings).where(eq(castings.postedByOrgId, org.id)).orderBy(desc(castings.createdAt)).limit(200);
     const ids = rows.map((r) => r.id);
     const counts = ids.length
       ? await db.select({ castingId: applications.castingId, status: applications.status, n: count() }).from(applications)

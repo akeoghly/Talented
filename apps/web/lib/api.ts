@@ -1,4 +1,5 @@
 import type { UsageTerms } from '@talented/core';
+import { asWebsite, forVisitor } from './upstream';
 
 /** Server-side only: the API base URL and the mobile web app URL. */
 export const API_URL = process.env.API_URL ?? 'http://localhost:4000';
@@ -27,7 +28,9 @@ export type Result<T> = { ok: true; data: T } | { ok: false; status: number; mes
 
 export async function get<T>(path: string, revalidate = 60): Promise<Result<T>> {
   try {
-    const res = await fetch(`${API_URL}${path}`, { next: { revalidate } });
+    // A cached answer serves many visitors, so it's asked for in the website's own name.
+    const who = revalidate === 0 ? await forVisitor() : asWebsite();
+    const res = await fetch(`${API_URL}${path}`, { headers: who, next: { revalidate } });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) return { ok: false, status: res.status, message: body?.message ?? 'Something went wrong.' };
     return { ok: true, data: body as T };

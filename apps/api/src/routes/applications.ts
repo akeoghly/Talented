@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import {
   APPLY_BLOCK_MESSAGES, applySchema, canAgencySubmit, canTransition, clashes, decideDirectApplication, STATUS_LABEL,
   selfTapeHost, statusChangeSchema, submitSchema,
@@ -11,6 +11,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound, parse } from '../
 import { iso, newId, nowIso } from '../ids';
 import { ensureCastingThread, orgUserIds, postSystem } from '../threads';
 import { castingView, roleView } from './castings';
+import { DAY, enforce } from '../ratelimit';
 import { photosFor, headshotsFor } from '../photos';
 import { assertCanReachOthers } from '../policy';
 
@@ -19,7 +20,8 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
 
   async function loadRole(roleId: string) {
     const [row] = await db.select({ r: castingRoles, c: castings }).from(castingRoles)
-      .innerJoin(castings, eq(castings.id, castingRoles.castingId)).where(eq(castingRoles.id, roleId));
+      .innerJoin(castings, eq(castings.id, castingRoles.castingId)).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
+      .where(and(eq(castingRoles.id, roleId), eq(orgs.verification, 'verified'), isNull(orgs.suspendedAt)));
     if (!row) throw notFound('That role');
     if (row.c.status !== 'open' || new Date(row.c.closesAt).getTime() < Date.now()) throw new HttpError(409, 'closed', 'This casting has closed.');
     return row;
@@ -28,6 +30,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
   // Talent applies themselves.
   app.post('/applications', async (req) => {
     const user = await requireRole(ctx, req, 'talent');
+    await enforce(db, `apply:${user.id}`, 60, DAY, 'That’s a lot of applications for one day. Try again tomorrow.');
     const input = parse(applySchema, req.body);
     const { r, c } = await loadRole(input.roleId);
     const [rep] = await db.select().from(representations).where(and(eq(representations.talentId, user.id), eq(representations.status, 'active')));
@@ -64,14 +67,15 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
       .innerJoin(castingRoles, eq(castingRoles.id, applications.roleId))
       .innerJoin(castings, eq(castings.id, applications.castingId))
       .innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(eq(applications.talentId, user.id)).orderBy(desc(applications.createdAt));
+      .where(eq(applications.talentId, user.id)).orderBy(desc(applications.createdAt)).limit(200);
     return rows.map(({ a, r, c, o }) => ({
       id: a.id,
       status: a.status,
       statusLabel: STATUS_LABEL[a.status],
       source: a.source,
       createdAt: iso(a.createdAt),
-      history: a.history,
+      // Stages and times only: the casting team's notes and who moved it stay with them.
+      history: a.history.map((h) => ({ status: h.status, at: h.at })),
       casting: castingView(c, o),
       role: roleView(r, c),
     }));
@@ -98,7 +102,9 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
       throw new HttpError(409, 'bad_transition', `Can’t move from ${STATUS_LABEL[a.status]} to ${STATUS_LABEL[input.status]}.`);
     }
     const history = [...a.history, { status: input.status, at: nowIso(), byUserId: user.id, ...(input.note ? { note: input.note } : {}) }];
-    await db.update(applications).set({ status: input.status, history }).where(eq(applications.id, id));
+    // Only if nobody moved it meanwhile, so two taps can't record two stages.
+    const moved = await db.update(applications).set({ status: input.status, history }).where(and(eq(applications.id, id), eq(applications.status, a.status))).returning({ id: applications.id });
+    if (!moved.length) throw conflict('Someone just changed this application. Refresh and try again.', 'changed');
 
     if (input.status !== 'viewed') {
       const threadId = await ensureCastingThread(db, { castingId: c.id, roleId: r.id, talentId: a.talentId, agencyId: a.agencyId });
@@ -115,7 +121,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Applicants for a casting the organisation posted. */
   app.get('/castings/:id/applicants', async (req) => {
-    const { org } = await requireOrg(ctx, req);
+    const { org } = await requireOrg(ctx, req, undefined, { verified: true });
     const { id } = req.params as { id: string };
     const [c] = await db.select().from(castings).where(eq(castings.id, id));
     if (!c) throw notFound('That casting');
@@ -151,6 +157,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
   // Agency submits roster talent to a role.
   app.post('/submissions', async (req) => {
     const { user, org } = await requireOrg(ctx, req, 'agency', { verified: true });
+    await enforce(db, `submit:${org.id}`, 200, DAY, 'That’s a lot of submissions for one day. Try again tomorrow.');
     const input = parse(submitSchema, req.body);
     const { r, c } = await loadRole(input.roleId);
     if (!canAgencySubmit(r.applicationMode, org.id, c)) throw forbidden('This role doesn’t take agency submissions from you.', 'no_submissions');
@@ -182,7 +189,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
 
   /** Roster availability on a role's dates, shown before an agency submits. */
   app.get('/roles/:id/roster', async (req) => {
-    const { org } = await requireOrg(ctx, req, 'agency');
+    const { org } = await requireOrg(ctx, req, 'agency', { verified: true });
     const { id } = req.params as { id: string };
     const [r] = await db.select().from(castingRoles).where(eq(castingRoles.id, id));
     if (!r) throw notFound('That role');
@@ -190,7 +197,8 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
       .innerJoin(talentProfiles, eq(talentProfiles.userId, representations.talentId))
       .where(and(eq(representations.agencyId, org.id), eq(representations.status, 'active')));
     const ids = rows.map((x) => x.p.userId);
-    const days = ids.length ? await db.select().from(availability).where(inArray(availability.talentId, ids)) : [];
+    const wanted = r.shootDates.length ? r.shootDates : ['1970-01-01'];
+    const days = ids.length ? await db.select().from(availability).where(and(inArray(availability.talentId, ids), inArray(availability.date, wanted))) : [];
     const applied = ids.length ? await db.select().from(applications).where(and(eq(applications.roleId, id), inArray(applications.talentId, ids))) : [];
     const roleHeads = await headshotsFor(ctx, org, ids);
     return rows.map(({ p }) => {

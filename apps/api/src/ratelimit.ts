@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { isIP } from 'node:net';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { Db } from './db';
@@ -69,20 +70,42 @@ export function subjectKey(pepper: Uint8Array, value: string) {
   return createHmac('sha256', pepper).update(`rl:${value.toLowerCase()}`).digest('base64url').slice(0, 22);
 }
 
+/**
+ * Who a limit counts against. An IPv6 customer gets a whole /64, so counting single
+ * addresses would hand one person 2^64 separate allowances.
+ */
+export function ipKey(ip: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  if (isIP(ip) !== 6) return ip;
+  const [head = '', tail] = ip.split('%')[0]!.toLowerCase().split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const full = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+  return `${full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, '')).join(':')}::/64`;
+}
+
+/** The most callers remembered at once; past this, the oldest are forgotten so memory stays bounded. */
+const MAX_TRACKED = 50_000;
+
 /** Coarse per-IP limit on every request, per instance. */
 export function perIpLimit(app: FastifyInstance, max = 300, windowMs = MINUTE) {
   const hits = new Map<string, { n: number; reset: number }>();
   app.addHook('onRequest', async (req, reply) => {
     if (req.url === '/health') return;
     const now = Date.now();
-    if (hits.size > 50_000) for (const [k, v] of hits) if (v.reset <= now) hits.delete(k);
-    const cur = hits.get(req.ip);
+    // Our own website, on its own behalf (cached public pages): one caller for many visitors.
+    const limit = req.client.website && !req.client.visitor ? max * 10 : max;
+    const cur = hits.get(req.client.key);
     if (!cur || cur.reset <= now) {
-      hits.set(req.ip, { n: 1, reset: now + windowMs });
+      // Map keeps insertion order, so the first keys are the oldest.
+      hits.delete(req.client.key);
+      if (hits.size >= MAX_TRACKED) hits.delete(hits.keys().next().value!);
+      hits.set(req.client.key, { n: 1, reset: now + windowMs });
       return;
     }
     cur.n += 1;
-    if (cur.n > max) {
+    if (cur.n > limit) {
       const retry = Math.ceil((cur.reset - now) / 1000);
       return reply.status(429).header('retry-after', String(retry)).send({ error: 'rate_limited', message: 'Too many requests. Please wait a little and try again.' });
     }

@@ -16,7 +16,13 @@ export interface ScreenResult {
   reasons: string[];
 }
 
-export function screenMessage(body: string): ScreenResult {
+/** Undoes the usual ways of hiding a word from a filter: look-alike letters, invisible characters, odd spacing. */
+function plain(text: string) {
+  return text.normalize('NFKC').replace(/[\u00AD\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '').replace(/\s+/g, ' ');
+}
+
+export function screenMessage(input: string): ScreenResult {
+  const body = plain(input);
   const reasons = new Set<string>();
   for (const { reason, re } of PATTERNS) if (re.test(body)) reasons.add(reason);
   return { hold: reasons.size > 0, reasons: [...reasons] };

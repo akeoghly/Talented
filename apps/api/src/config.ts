@@ -46,6 +46,11 @@ export interface Config {
    * origin directly to fake their IP or Cloudflare's location headers.
    */
   edgeSecret?: string;
+  /**
+   * Shared with our website only. It lets the website pass on its visitor's IP for
+   * rate limits, and on servers the admin API answers to nobody else.
+   */
+  webSecret?: string;
   /** Servers never run migrations on start: a separate step does, with its own database role (B2). */
   migrateOnStart: boolean;
   pushEnabled: boolean;
@@ -183,6 +188,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const edgeSecret = env.EDGE_SECRET || undefined;
   if (edgeSecret !== undefined && edgeSecret.length < 32) problems.push('EDGE_SECRET must be at least 32 random characters.');
 
+  const webSecret = env.WEB_SECRET || undefined;
+  if (webSecret !== undefined && webSecret.length < 32) problems.push('WEB_SECRET must be at least 32 random characters.');
+  else if (server && !webSecret) problems.push('WEB_SECRET is required in staging and production: only our website may use the admin API.');
+
   const trustProxy = Number(env.TRUST_PROXY ?? 0);
   if (!Number.isInteger(trustProxy) || trustProxy < 0 || trustProxy > 5) problems.push('TRUST_PROXY must be a number of proxy hops from 0 to 5.');
 
@@ -223,6 +232,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     corsOrigins: server ? corsOrigins : corsOrigins.length ? corsOrigins : DEV_ORIGINS,
     trustProxy,
     edgeSecret,
+    webSecret,
     migrateOnStart: !server,
     pushEnabled: flag(env.PUSH_ENABLED) ?? false,
     sentry: sentryDsn ? { dsn: sentryDsn, release: env.RELEASE || env.K_REVISION || undefined } : undefined,

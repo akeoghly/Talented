@@ -27,7 +27,21 @@ export function csp(nonce: string, dev = false) {
   ].join('; ');
 }
 
+/**
+ * With EDGE_SECRET set, only requests that came through Cloudflare are answered, as in
+ * the API. Otherwise anyone could call the Cloud Run origin directly and skip whatever
+ * guards the admin host, or make up the address that rate limits count against.
+ */
+function cameThroughEdge(got: string | null, want: string): boolean {
+  if (!got || got.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i += 1) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+
 export function proxy(request: NextRequest) {
+  const edge = process.env.EDGE_SECRET;
+  if (edge && !cameThroughEdge(request.headers.get('x-talented-edge'), edge)) return new NextResponse('Forbidden', { status: 403 });
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const policy = csp(nonce, process.env.NODE_ENV === 'development');
   const requestHeaders = new Headers(request.headers);
@@ -41,11 +55,8 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
+      // No exceptions by request header: a header is the visitor's to set, and it would skip the checks above.
+      source: '/((?!_next/static|favicon.ico).*)',
     },
   ],
 };

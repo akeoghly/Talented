@@ -13,6 +13,8 @@ export const orgs = pgTable('orgs', {
   divisions: jsonb('divisions').$type<Category[]>(),
   /** Kill switch: a suspended organisation can't act, and its members' sessions end. */
   suspendedAt: ts('suspended_at'),
+  /** When an admin verified it. New organisations have lower posting limits for 30 days (SECURITY.md §4.3). */
+  verifiedAt: ts('verified_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => [
   // Only a verified organisation holds its UEN, so signing up first can't squat a
@@ -39,7 +41,7 @@ export const users = pgTable('users', {
   /** Checked on every request: suspended and deleted users are refused straight away. */
   status: text('status', { enum: ['active', 'suspended', 'deleted'] }).notNull().default('active'),
   createdAt: ts('created_at').notNull().defaultNow(),
-}, (t) => [uniqueIndex('users_email_idx').on(t.email)]);
+}, (t) => [uniqueIndex('users_email_idx').on(t.email), index('users_org_idx').on(t.orgId)]);
 
 export const signInCodes = pgTable('sign_in_codes', {
   email: text('email').primaryKey(),
@@ -72,7 +74,7 @@ export const representations = pgTable('representations', {
   directRule: text('direct_rule', { enum: ['cc_me', 'through_me', 'freelance_outside_divisions'] }).notNull().default('cc_me'),
   status: text('status', { enum: ['active', 'ended'] }).notNull().default('active'),
   notes: text('notes'),
-}, (t) => [primaryKey({ columns: [t.talentId, t.agencyId] })]);
+}, (t) => [primaryKey({ columns: [t.talentId, t.agencyId] }), index('representations_agency_idx').on(t.agencyId)]);
 
 export const castings = pgTable('castings', {
   id: text('id').primaryKey(),
@@ -90,7 +92,7 @@ export const castings = pgTable('castings', {
   agencyCommissionPct: integer('agency_commission_pct'),
   featured: boolean('featured').notNull().default(false),
   createdAt: ts('created_at').notNull().defaultNow(),
-}, (t) => [index('castings_status_idx').on(t.status, t.closesAt)]);
+}, (t) => [index('castings_status_idx').on(t.status, t.closesAt), index('castings_org_idx').on(t.postedByOrgId)]);
 
 export const castingRoles = pgTable('casting_roles', {
   id: text('id').primaryKey(),
@@ -126,6 +128,8 @@ export const applications = pgTable('applications', {
 }, (t) => [
   uniqueIndex('applications_role_talent_idx').on(t.roleId, t.talentId),
   index('applications_agency_idx').on(t.agencyId),
+  index('applications_talent_idx').on(t.talentId),
+  index('applications_casting_idx').on(t.castingId),
 ]);
 
 export const availability = pgTable('availability', {
@@ -144,8 +148,12 @@ export const packages = pgTable('packages', {
   show: jsonb('show').$type<PackageVisibility>().notNull(),
   token: text('token').notNull(),
   expiresAt: ts('expires_at').notNull(),
+  /** Set when the agency turns the link off (F9). */
+  revokedAt: ts('revoked_at'),
+  viewCount: integer('view_count').notNull().default(0),
+  lastViewedAt: ts('last_viewed_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
-}, (t) => [uniqueIndex('packages_token_idx').on(t.token)]);
+}, (t) => [uniqueIndex('packages_token_idx').on(t.token), index('packages_agency_idx').on(t.agencyId)]);
 
 export const threads = pgTable('threads', {
   id: text('id').primaryKey(),
@@ -154,7 +162,7 @@ export const threads = pgTable('threads', {
   subject: text('subject').notNull(),
   participantIds: jsonb('participant_ids').$type<string[]>().notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
-});
+}, (t) => [index('threads_participants_idx').using('gin', t.participantIds.op('jsonb_path_ops')), index('threads_casting_idx').on(t.castingId)]);
 
 export const messages = pgTable('messages', {
   id: text('id').primaryKey(),
@@ -169,7 +177,7 @@ export const messages = pgTable('messages', {
   review: text('review', { enum: ['released', 'denied'] }),
   reviewedAt: ts('reviewed_at'),
   createdAt: ts('created_at').notNull().defaultNow(),
-}, (t) => [index('messages_thread_idx').on(t.threadId, t.createdAt)]);
+}, (t) => [index('messages_thread_idx').on(t.threadId, t.createdAt), index('messages_sender_idx').on(t.senderId)]);
 
 export const threadReads = pgTable('thread_reads', {
   threadId: text('thread_id').notNull().references(() => threads.id),
@@ -184,7 +192,7 @@ export const pushTokens = pgTable('push_tokens', {
   /** The device's session: signing out of it stops its notifications. */
   sessionId: text('session_id'),
   createdAt: ts('created_at').notNull().defaultNow(),
-});
+}, (t) => [index('push_tokens_user_idx').on(t.userId)]);
 
 export const notifications = pgTable('notifications', {
   id: text('id').primaryKey(),

@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const res = await get<PublicCasting>(`/public/castings/${id}`);
+  const res = await get<PublicCasting>(`/public/castings/${encodeURIComponent(id)}`);
   if (!res.ok) return { title: 'Casting' };
   const r = res.data.roles[0];
   return { title: res.data.title, description: `${res.data.posterName}${r ? ` · ${r.fee} ${r.feeNote}` : ''} · ${res.data.usageLong}` };
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CastingPage({ params }: Props) {
   const { id } = await params;
-  const res = await get<PublicCasting>(`/public/castings/${id}`);
+  const res = await get<PublicCasting>(`/public/castings/${encodeURIComponent(id)}`);
   if (!res.ok && res.status === 404) notFound();
   if (!res.ok) return <><Nav /><main className="page"><h1>Couldn’t load this casting</h1><p className="muted">{res.message}</p></main></>;
   const c = res.data;

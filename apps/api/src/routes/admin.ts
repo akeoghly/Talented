@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { namesMatch } from '../acra';
 import { audit } from '../audit';
@@ -9,6 +9,8 @@ import {
   acraChecks, adminSessions, admins, auditLog, castings, messages, orgs, reports, signInCodes, threads, users,
 } from '../db/schema';
 import { HttpError, notFound, parse } from '../http';
+import type { Db } from '../db';
+import type { Services } from '../services';
 import { iso } from '../ids';
 import { block, blockedFor, clear, DAY, enforce, hit, HOUR, subjectKey } from '../ratelimit';
 import { revokeAllSessions } from '../sessions';
@@ -52,7 +54,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   async function startAdminSession(email: string, req: FastifyRequest) {
     const token = `adm_${randomBytes(32).toString('base64url')}`;
     await db.insert(adminSessions).values({ tokenHash: sha256(token), email, expiresAt: new Date(Date.now() + ADMIN_MAX_MS).toISOString() });
-    await audit(db, { actorType: 'admin', actorId: email, action: 'admin.signed_in', subjectType: 'admin', subjectId: email, detail: { ip: req.ip } });
+    await audit(db, { actorType: 'admin', actorId: email, action: 'admin.signed_in', subjectType: 'admin', subjectId: email, detail: { ip: req.client.key } });
     return { token, expiresIn: ADMIN_MAX_MS / 1000 };
   }
 
@@ -71,7 +73,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/admin/auth/code', async (req) => {
     const { email } = parse(z.object({ email: z.email().max(200) }), req.body);
     const e = email.toLowerCase();
-    await enforce(db, `admin-code:ip:${req.ip}`, 10, HOUR);
+    await enforce(db, `admin-code:ip:${req.client.key}`, 10, HOUR);
     await enforce(db, `admin-code:${who(e)}`, 5, HOUR);
     // Same answer whether or not the email is an admin.
     if (config.adminEmails.includes(e)) {
@@ -88,31 +90,40 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/admin/auth/verify', async (req) => {
     const input = parse(z.object({ email: z.email(), code: z.string().regex(/^\d{6}$/), totp: z.string().regex(/^\d{6}$/).optional() }), req.body);
     const e = input.email.toLowerCase();
-    await enforce(db, `admin-verify:ip:${req.ip}`, 30, HOUR);
+    await enforce(db, `admin-verify:ip:${req.client.key}`, 30, HOUR);
     if (await blockedFor(db, `admin-lock:${who(e)}`)) throw locked();
-    if (!config.adminEmails.includes(e)) throw new HttpError(400, 'wrong_code', 'That code isn’t right.');
-    const [row] = await db.select().from(signInCodes).where(eq(signInCodes.email, codeKey(e)));
-    if (!row || new Date(row.expiresAt).getTime() < Date.now() || row.attempts >= 5) throw new HttpError(400, 'code_expired', 'That code has expired. Ask for a new one.');
+    // One answer, and one lockout count, whether the email isn't an admin's, has no code,
+    // or the code is wrong: otherwise the difference says which emails are admins.
+    const wrong = async () => {
+      await failure(e);
+      return new HttpError(400, 'wrong_code', 'That code isn’t right, or it has expired. Ask for a new one if you need it.');
+    };
+    // One of the five tries is taken before comparing, in one statement (finding P2).
+    const [row] = config.adminEmails.includes(e) ? await db.update(signInCodes).set({ attempts: sql`${signInCodes.attempts} + 1` })
+      .where(and(eq(signInCodes.email, codeKey(e)), lt(signInCodes.attempts, 5), gt(signInCodes.expiresAt, new Date().toISOString()))).returning() : [];
+    if (!row) throw await wrong();
+    const takeCode = async () => (await db.delete(signInCodes).where(and(eq(signInCodes.email, codeKey(e)), eq(signInCodes.codeHash, row.codeHash))).returning({ email: signInCodes.email })).length > 0;
     const [admin] = await db.select().from(admins).where(eq(admins.email, e));
     const codeOk = timingSafeEqual(Buffer.from(row.codeHash), Buffer.from(codeHash(e, input.code)));
 
     // First sign-in: no authenticator yet. Offer one to enrol; the session starts once a code from it is confirmed.
     if (codeOk && admin && !admin.totpSecret) {
+      if (!(await takeCode())) throw await wrong();
       const secret = newTotpSecret();
       const enrolToken = randomBytes(24).toString('base64url');
       await db.update(admins).set({ pendingTotpSecret: sealSecret(config.codePepper, secret), enrolTokenHash: sha256(enrolToken), enrolExpiresAt: new Date(Date.now() + CODE_TTL_MS).toISOString() }).where(eq(admins.email, e));
-      await db.delete(signInCodes).where(eq(signInCodes.email, codeKey(e)));
       return { enrol: { token: enrolToken, secret, uri: otpauthUri(secret, e) } };
     }
 
     const step = codeOk && admin?.totpSecret && input.totp ? verifyTotp(openSecret(config.codePepper, admin.totpSecret), input.totp, admin.lastTotpStep) : null;
-    if (!codeOk || step === null) {
-      await db.update(signInCodes).set({ attempts: row.attempts + 1 }).where(eq(signInCodes.email, codeKey(e)));
-      await failure(e);
-      throw new HttpError(400, codeOk ? 'wrong_totp' : 'wrong_code', codeOk ? 'That authenticator code isn’t right.' : 'That code isn’t right.');
-    }
-    await db.update(admins).set({ lastTotpStep: step }).where(eq(admins.email, e));
-    await db.delete(signInCodes).where(eq(signInCodes.email, codeKey(e)));
+    const wrongTotp = async () => { await failure(e); return new HttpError(400, 'wrong_totp', 'That authenticator code isn’t right.'); };
+    if (!codeOk) throw await wrong();
+    if (step === null) throw await wrongTotp();
+    // Moving the step forward only once stops two requests using the same authenticator code.
+    const moved = await db.update(admins).set({ lastTotpStep: step })
+      .where(and(eq(admins.email, e), or(isNull(admins.lastTotpStep), lt(admins.lastTotpStep, step)))).returning({ email: admins.email });
+    if (!moved.length) throw await wrongTotp();
+    if (!(await takeCode())) throw await wrong();
     await clear(db, `admin-fail:${who(e)}`);
     return startAdminSession(e, req);
   });
@@ -120,7 +131,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/admin/auth/enrol', async (req) => {
     const input = parse(z.object({ email: z.email(), token: z.string().min(20).max(100), totp: z.string().regex(/^\d{6}$/) }), req.body);
     const e = input.email.toLowerCase();
-    await enforce(db, `admin-verify:ip:${req.ip}`, 30, HOUR);
+    await enforce(db, `admin-verify:ip:${req.client.key}`, 30, HOUR);
     if (await blockedFor(db, `admin-lock:${who(e)}`)) throw locked();
     const [admin] = await db.select().from(admins).where(eq(admins.email, e));
     if (!admin || admin.totpSecret || !admin.pendingTotpSecret || !admin.enrolTokenHash || !admin.enrolExpiresAt
@@ -133,8 +144,9 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
       await failure(e);
       throw new HttpError(400, 'wrong_totp', 'That authenticator code isn’t right. Check the time on your phone.');
     }
-    await db.update(admins).set({ totpSecret: admin.pendingTotpSecret, lastTotpStep: step, pendingTotpSecret: null, enrolTokenHash: null, enrolExpiresAt: null, enrolledAt: new Date().toISOString() })
-      .where(eq(admins.email, e));
+    const enrolled = await db.update(admins).set({ totpSecret: admin.pendingTotpSecret, lastTotpStep: step, pendingTotpSecret: null, enrolTokenHash: null, enrolExpiresAt: null, enrolledAt: new Date().toISOString() })
+      .where(and(eq(admins.email, e), eq(admins.enrolTokenHash, admin.enrolTokenHash))).returning({ email: admins.email });
+    if (!enrolled.length) throw new HttpError(400, 'enrol_expired', 'This set-up link has expired. Sign in again to start over.');
     await audit(db, { actorType: 'admin', actorId: e, action: 'admin.totp_enrolled', subjectType: 'admin', subjectId: e });
     return startAdminSession(e, req);
   });
@@ -195,7 +207,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const [holder] = await db.select({ id: orgs.id, name: orgs.name }).from(orgs)
       .where(and(eq(orgs.uen, org.uen), eq(orgs.verification, 'verified'), ne(orgs.id, org.id)));
     if (holder) throw new HttpError(409, 'uen_verified_elsewhere', `${holder.name} is already verified with UEN ${org.uen}. Reject or suspend one of them first.`);
-    await db.update(orgs).set({ verification: 'verified' }).where(eq(orgs.id, org.id));
+    await db.update(orgs).set({ verification: 'verified', verifiedAt: org.verifiedAt ?? new Date().toISOString() }).where(eq(orgs.id, org.id));
     await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.verified', subjectType: 'org', subjectId: org.id, detail: { uen: org.uen, note: note ?? null } });
     await services.notify(await memberIds(org.id), { title: `${org.name} is verified`, body: 'You can now post castings and message talent.', link: '/' });
     return { ok: true };
@@ -206,6 +218,8 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const org = await loadOrg(req);
     const { note } = parse(z.object({ note: z.string().trim().min(3).max(500) }), req.body);
     await db.update(orgs).set({ verification: 'rejected' }).where(eq(orgs.id, org.id));
+    // It may have been verified before: what it posted then comes down too.
+    await closeCastings(db, org.id);
     await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.rejected', subjectType: 'org', subjectId: org.id, detail: { uen: org.uen, note } });
     await services.notify(await memberIds(org.id), { title: `We couldn’t verify ${org.name}`, body: note, link: '/' });
     return { ok: true };
@@ -215,10 +229,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     const admin = await requireAdmin(ctx, req);
     const org = await loadOrg(req);
     const { note } = parse(z.object({ note: z.string().trim().min(3).max(500) }), req.body);
-    await db.update(orgs).set({ suspendedAt: new Date().toISOString() }).where(eq(orgs.id, org.id));
-    // Its open castings close, and its members are signed out everywhere.
-    await db.update(castings).set({ status: 'closed' }).where(and(eq(castings.postedByOrgId, org.id), eq(castings.status, 'open')));
-    for (const id of await memberIds(org.id)) await revokeAllSessions(ctx, id, 'org_suspended');
+    await suspendOrg(org.id);
     await audit(db, { actorType: 'admin', actorId: admin.email, action: 'org.suspended', subjectType: 'org', subjectId: org.id, detail: { note } });
     return { ok: true };
   });
@@ -298,6 +309,7 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
         .where(and(eq(messages.id, id), eq(messages.held, true), isNull(messages.review))).returning({ threadId: messages.threadId, senderId: messages.senderId });
       if (!res.length) throw notFound('That held message');
       await audit(db, { actorType: 'admin', actorId: admin.email, action: `message.${action === 'release' ? 'released' : 'denied'}`, subjectType: 'message', subjectId: id });
+      if (action === 'deny') return { ok: true, orgSuspended: await suspendRepeatOffender(res[0]!.senderId) };
       if (action === 'release') {
         const [t] = await db.select().from(threads).where(eq(threads.id, res[0]!.threadId));
         await services.notify(t!.participantIds.filter((p) => p !== res[0]!.senderId), { title: 'New message', body: t!.subject, link: `/thread/${t!.id}` });
@@ -324,6 +336,25 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
     return org;
   }
 
+  /** Its open castings close, and its members are signed out everywhere. */
+  async function suspendOrg(orgId: string) {
+    await db.update(orgs).set({ suspendedAt: new Date().toISOString() }).where(eq(orgs.id, orgId));
+    await closeCastings(db, orgId);
+    for (const id of await memberIds(orgId)) await revokeAllSessions(ctx, id, 'org_suspended');
+  }
+
+  /** Two confirmed attempts to charge talent suspend the organisation until you review it (SECURITY.md §4.6). */
+  async function suspendRepeatOffender(senderId: string): Promise<boolean> {
+    const [org] = await db.select({ id: orgs.id, suspendedAt: orgs.suspendedAt }).from(users).innerJoin(orgs, eq(orgs.id, users.orgId)).where(eq(users.id, senderId));
+    if (!org || org.suspendedAt) return false;
+    const [denied] = await db.select({ n: count() }).from(messages).innerJoin(users, eq(users.id, messages.senderId))
+      .where(and(eq(users.orgId, org.id), eq(messages.review, 'denied')));
+    if (denied!.n < 2) return false;
+    await suspendOrg(org.id);
+    await audit(db, { actorType: 'system', action: 'org.suspended', subjectType: 'org', subjectId: org.id, detail: { reason: 'two denied messages', denied: denied!.n } });
+    return true;
+  }
+
   async function memberIds(orgId: string) {
     return (await db.select({ id: users.id }).from(users).where(eq(users.orgId, orgId))).map((u) => u.id);
   }
@@ -344,8 +375,22 @@ export function adminRoutes(app: FastifyInstance, ctx: Ctx) {
   }
 }
 
+export const closeCastings = (db: Db, orgId: string) =>
+  db.update(castings).set({ status: 'closed' }).where(and(eq(castings.postedByOrgId, orgId), eq(castings.status, 'open')));
+
+type AcraCtx = { db: Db; services: Pick<Services, 'acraLookup'> };
+
+/** Hourly: looks up waiting organisations whose check never finished or failed. */
+export async function finishAcraChecks(ctx: AcraCtx) {
+  if (!ctx.services.acraLookup) return 0;
+  const rows = await ctx.db.select({ id: orgs.id }).from(orgs).leftJoin(acraChecks, eq(acraChecks.orgId, orgs.id))
+    .where(and(eq(orgs.verification, 'pending'), or(isNull(acraChecks.orgId), isNull(acraChecks.found)))).limit(20);
+  for (const r of rows) await checkAcra(ctx, r.id);
+  return rows.length;
+}
+
 /** Runs the ACRA lookup for an organisation and stores the result. Also run when an organisation signs up. */
-export async function checkAcra(ctx: Ctx, orgId: string) {
+export async function checkAcra(ctx: AcraCtx, orgId: string) {
   const [org] = await ctx.db.select().from(orgs).where(eq(orgs.id, orgId));
   if (!org) throw notFound('That organisation');
   let row: typeof acraChecks.$inferInsert;

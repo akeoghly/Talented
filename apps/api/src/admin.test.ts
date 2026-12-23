@@ -121,6 +121,17 @@ describe('admin moderation', () => {
     expect((await send('POST', '/admin/users/u_faizal/unsuspend', { token })).statusCode).toBe(200);
   });
 
+  it('suspends an organisation after two denied fee messages (§4.6)', async () => {
+    const say = (body: string) => h.app.inject({ method: 'POST', url: '/threads/t_bank/messages', headers: { authorization: `Bearer ${h.token('company')}` }, payload: { body } });
+    const first = (await say('You need to pay a deposit')).json().id;
+    const second = (await say('There is a registration fee')).json().id;
+    expect((await send('POST', `/admin/messages/${first}/deny`, { token })).json()).toEqual({ ok: true, orgSuspended: false });
+    expect((await send('POST', `/admin/messages/${second}/deny`, { token })).json()).toEqual({ ok: true, orgSuspended: true });
+    expect((await say('hello')).statusCode).toBe(401);
+    expect((await send('GET', '/public/castings/c_telco')).statusCode).toBe(404);
+    expect((await send('POST', '/admin/orgs/org_northbay/unsuspend', { token })).statusCode).toBe(200);
+  });
+
   it('records every admin action in the audit log', async () => {
     const actions = ((await send('GET', '/admin/audit', { token })).json() as Array<{ action: string; actorType: string }>)
       .filter((a) => a.actorType === 'admin').map((a) => a.action);
