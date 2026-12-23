@@ -84,6 +84,34 @@ describe('sign-in notice helpers', () => {
   });
 });
 
+describe('email limits (C4)', () => {
+  it('explains when email can’t be sent, and warns once before the free plan’s daily limit', async () => {
+    const handle = await testDb();
+    const alerts: string[] = [];
+    const errors: unknown[] = [];
+    let down = false;
+    const app = await buildApp({ db: handle.db, config: loadConfig({ APP_ENV: 'test' }),
+      monitor: { error: (e) => { errors.push(e); }, alert: (m) => { alerts.push(m); }, flush: async () => {} },
+      services: { async notify() {}, async sendLockout() {}, async sendCode() { if (down) throw new Error('email send failed: 429'); } } });
+    try {
+      const ask = (i: number) => app.inject({ method: 'POST', url: '/auth/code', payload: { email: `m${i}@example.com` }, remoteAddress: `203.0.113.${(i % 100) + 1}` });
+      for (let i = 0; i < 70; i++) expect((await ask(i)).statusCode).toBe(200);
+      expect(alerts).toEqual([]);
+      await ask(70);
+      await ask(71);
+      expect(alerts).toEqual([expect.stringContaining('sign-in emails today')]);
+      down = true;
+      const res = await ask(72);
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toMatchObject({ error: 'email_unavailable', message: expect.stringContaining('try again later') });
+      expect(errors).toHaveLength(1);
+    } finally {
+      await app.close();
+      await handle.close();
+    }
+  });
+});
+
 describe('edge secret (B1)', () => {
   it('refuses requests that didn’t come through Cloudflare, and then trusts its location', async () => {
     const handle = await testDb();

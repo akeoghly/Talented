@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 import { sql } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from './db';
 import { HttpError } from './http';
 
@@ -41,6 +41,12 @@ export async function enforce(db: Db, key: string, max: number, windowMs: number
   const r = await hit(db, key, max, windowMs);
   if (!r.allowed) throw new HttpError(429, 'rate_limited', message, r.retryAfterSec);
   return r;
+}
+
+/** Whether `key` has already used up `max` in its window, without counting this call. */
+export async function usedUp(db: Db, key: string, max: number): Promise<boolean> {
+  const res = await db.execute(sql`select count, reset_at from rate_limits where key = ${key} and reset_at > now()`);
+  return (rowsOf(res)[0]?.count ?? 0) >= max;
 }
 
 /** Blocks `key` for `ms` (used for sign-in lockouts). */
@@ -88,25 +94,35 @@ export function ipKey(ip: string): string {
 /** The most callers remembered at once; past this, the oldest are forgotten so memory stays bounded. */
 const MAX_TRACKED = 50_000;
 
-/** Coarse per-IP limit on every request, per instance. */
-export function perIpLimit(app: FastifyInstance, max = 300, windowMs = MINUTE) {
+/**
+ * Coarse limit on every request, per instance. Someone signed in is counted as
+ * themselves: phone companies put thousands of customers behind one address, so
+ * counting only addresses would lock out ordinary people (C4). The address still has
+ * a ceiling ten times higher. `signedInAs` checks the token's signature, no database.
+ */
+export function requestLimit(app: FastifyInstance, signedInAs: (req: FastifyRequest) => Promise<string | null>, max = 300, windowMs = MINUTE) {
   const hits = new Map<string, { n: number; reset: number }>();
+  /** Counts one request; returns seconds to wait when over the limit. */
+  const over = (key: string, limit: number, now: number): number => {
+    const cur = hits.get(key);
+    if (!cur || cur.reset <= now) {
+      // Map keeps insertion order, so the first keys are the oldest.
+      hits.delete(key);
+      if (hits.size >= MAX_TRACKED) hits.delete(hits.keys().next().value!);
+      hits.set(key, { n: 1, reset: now + windowMs });
+      return 0;
+    }
+    cur.n += 1;
+    return cur.n > limit ? Math.ceil((cur.reset - now) / 1000) : 0;
+  };
   app.addHook('onRequest', async (req, reply) => {
     if (req.url === '/health') return;
     const now = Date.now();
-    // Our own website, on its own behalf (cached public pages): one caller for many visitors.
-    const limit = req.client.website && !req.client.visitor ? max * 10 : max;
-    const cur = hits.get(req.client.key);
-    if (!cur || cur.reset <= now) {
-      // Map keeps insertion order, so the first keys are the oldest.
-      hits.delete(req.client.key);
-      if (hits.size >= MAX_TRACKED) hits.delete(hits.keys().next().value!);
-      hits.set(req.client.key, { n: 1, reset: now + windowMs });
-      return;
-    }
-    cur.n += 1;
-    if (cur.n > limit) {
-      const retry = Math.ceil((cur.reset - now) / 1000);
+    const user = await signedInAs(req);
+    // Our own website, on its own behalf (cached public pages), is also one caller for many visitors.
+    const shared = !!user || (req.client.website && !req.client.visitor);
+    const retry = over(`${user ? 'shared' : 'ip'}:${req.client.key}`, shared ? max * 10 : max, now) || (user ? over(`user:${user}`, max, now) : 0);
+    if (retry) {
       return reply.status(429).header('retry-after', String(retry)).send({ error: 'rate_limited', message: 'Too many requests. Please wait a little and try again.' });
     }
   });

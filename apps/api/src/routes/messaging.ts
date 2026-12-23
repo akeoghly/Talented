@@ -60,7 +60,7 @@ export function messagingRoutes(app: FastifyInstance, ctx: Ctx) {
     if (!all.length) return [];
     const ids = all.map((x) => x.t.id);
     const blocked = await blockedAmong(ctx, user.id, [...new Set(all.flatMap((x) => x.t.participantIds))].filter((p) => p !== user.id));
-    // The app asks for this every 20 seconds, so the database picks the latest message and
+    // The app asks for this every minute, so the database picks the latest message and
     // counts the unread ones; no conversation is loaded in full. Same rule as shown() above.
     const canSee = or(eq(messages.senderId, user.id), and(
       or(eq(messages.held, false), isNull(messages.review), ne(messages.review, 'denied')),

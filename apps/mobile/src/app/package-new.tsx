@@ -17,7 +17,7 @@ export default function NewPackage() {
   const [title, setTitle] = useState('');
   const [client, setClient] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [show, setShow] = useState<Show>({ photos: true, sizes: true, reels: true, rates: false });
+  const [show, setShow] = useState<Show>({ photos: true, sizes: true, reels: false, rates: false });
   const make = useMutation({
     mutationFn: () => api<{ url: string; expiresAt: string }>('/packages', { body: { title, clientName: client, talentIds: picked, show, expiresInDays: 14 } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['packages'] }),
@@ -52,8 +52,9 @@ export default function NewPackage() {
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Lookbook options, March" />
         <Field label="Client" value={client} onChangeText={setClient} placeholder="Who it’s for" />
         <H2>Show</H2>
-        {(['photos', 'sizes', 'reels', 'rates'] as const).map((k) => (
-          <SwitchRow key={k} label={{ photos: 'Photos', sizes: 'Height and languages', reels: 'Reels', rates: 'Rates' }[k]}
+        {/* Reels and rates aren't collected yet, so there's nothing to show or hide. */}
+        {(['photos', 'sizes'] as const).map((k) => (
+          <SwitchRow key={k} label={{ photos: 'Photos', sizes: 'Height and languages' }[k]}
             value={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} />
         ))}
         <H2>Talent</H2>

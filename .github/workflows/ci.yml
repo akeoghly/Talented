@@ -31,7 +31,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - name: Shell scripts (deploy, backup, restore)
-        run: shellcheck .github/scripts/*.sh scripts/*.sh
+        run: shellcheck .github/scripts/*.sh scripts/*.sh scripts/load/*.sh
       - run: pnpm -r typecheck
       - run: pnpm --filter @talented/core test
       - run: pnpm --filter @talented/web build

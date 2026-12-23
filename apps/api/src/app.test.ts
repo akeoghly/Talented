@@ -91,7 +91,7 @@ describe('sign-in limits (F3, F7)', () => {
 
   it('caps code requests from one IP across many emails', async () => {
     const ip = freshIp();
-    for (let i = 0; i < 20; i++) expect((await post('/auth/code', { email: `spray${i}@example.com` }, ip)).statusCode).toBe(200);
+    for (let i = 0; i < 40; i++) expect((await post('/auth/code', { email: `spray${i}@example.com` }, ip)).statusCode).toBe(200);
     expect((await post('/auth/code', { email: 'spray-last@example.com' }, ip)).statusCode).toBe(429);
   });
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { onlineManager } from '@tanstack/react-query';
+import { AppState, Platform } from 'react-native';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import * as Network from 'expo-network';
 
 /**
@@ -14,6 +15,14 @@ onlineManager.setEventListener((setOnline) => {
   const sub = Network.addNetworkStateListener((s) => setOnline(usable(s)));
   return () => sub.remove();
 });
+
+/** Stops polling while the app is in the background, and refreshes when it comes back. Browsers do this themselves. */
+if (Platform.OS !== 'web') {
+  focusManager.setEventListener((setFocused) => {
+    const sub = AppState.addEventListener('change', (state) => setFocused(state === 'active'));
+    return () => sub.remove();
+  });
+}
 
 export function useOnline(): boolean {
   return useSyncExternalStore((cb) => onlineManager.subscribe(cb), () => onlineManager.isOnline(), () => true);

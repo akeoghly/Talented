@@ -16,7 +16,7 @@ export default function Thread() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useAuth();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['thread', id], queryFn: () => api<ThreadDetail>(`/threads/${id}`), refetchInterval: 10_000 });
+  const q = useQuery({ queryKey: ['thread', id], queryFn: () => api<ThreadDetail>(`/threads/${id}`), refetchInterval: 15_000 });
   const [text, setText] = useState('');
   const [inviting, setInviting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

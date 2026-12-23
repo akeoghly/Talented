@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque';
 import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold } from '@expo-google-fonts/instrument-sans';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useNotificationTaps } from '@/lib/push';
 import { colors } from '@/ui/theme';
 import { withMonitoring } from '@/lib/monitoring';
 import { CantStart, CrashScreen, OfflineBanner } from '@/ui/states';
@@ -48,6 +49,7 @@ function RootLayout() {
 
 function Routes() {
   const { ready, unreachable, me, role, refresh } = useAuth();
+  useNotificationTaps(!!me);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);

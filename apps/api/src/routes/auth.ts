@@ -7,7 +7,7 @@ import type { Ctx } from '../context';
 import { currentUser, requireRole } from '../context';
 import { orgs, pushTokens, representations, sessions, signInCodes, talentProfiles, users } from '../db/schema';
 import { conflict, HttpError, notFound, parse, withoutValues } from '../http';
-import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey } from '../ratelimit';
+import { block, blockedFor, clear, DAY, enforce, hit, HOUR, MINUTE, subjectKey, usedUp } from '../ratelimit';
 import { refreshSession, revokeAllSessions, revokeSession, startSession } from '../sessions';
 import { checkAcra } from './admin';
 import { newId, today } from '../ids';
@@ -37,7 +37,8 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     await countSpike(db, ctx.monitor, 'code_requests');
     const slow = 'Too many codes requested. Please wait a little and try again.';
     // Limits stop code guessing by re-requesting, and stop the endpoint being used to flood an inbox (F3).
-    await enforce(db, `code:ip:${req.client.key}`, 20, HOUR, slow);
+    // The one per address is loose because many phones share an address; the ones per email are strict.
+    await enforce(db, `code:ip:${req.client.key}`, 40, HOUR, slow);
     await enforce(db, `code:15m:${who(normalized)}`, 3, 15 * MINUTE, slow);
     await enforce(db, `code:day:${who(normalized)}`, 10, DAY, slow);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -49,7 +50,11 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       // Location headers are only believed when they came from our own edge (app.ts edgeOnly).
       location: config.edgeSecret ? edgeLocation(req.headers) : null,
       notMeUrl: `${config.publicWebUrl}/not-me?t=${notMeToken(config.codePepper, normalized)}`,
+    }).catch((cause: unknown) => {
+      // For example, the email plan's daily limit is used up. Reported like any 5xx (app.ts).
+      throw Object.assign(new HttpError(503, 'email_unavailable', 'We can’t send sign-in emails right now. Please try again later.'), { cause });
     });
+    await countSpike(db, ctx.monitor, 'code_emails');
     // The response is the same whether or not an account exists.
     return config.devLogin ? { sent: true, devCode: code } : { sent: true };
   });
@@ -75,7 +80,7 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post('/auth/verify', async (req, reply) => {
     const { email, code, deviceLabel } = parse(verifyCodeSchema.extend({ deviceLabel: z.string().trim().max(60).optional() }), req.body);
     const normalized = email.toLowerCase();
-    await enforce(db, `verify:ip:${req.client.key}`, 60, HOUR);
+    await enforce(db, `verify:ip:${req.client.key}`, 200, HOUR);
     const locked = await blockedFor(db, `lock:${who(normalized)}`);
     if (locked) throw new HttpError(429, 'locked', 'Sign-in is paused for this email after too many wrong codes. Try again later.', locked);
     const expired = () => new HttpError(400, 'code_expired', 'That code has expired. Ask for a new one.');
@@ -124,16 +129,19 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
   });
 
   app.post('/auth/refresh', async (req, reply) => {
-    await enforce(db, `refresh:ip:${req.client.key}`, 120, HOUR);
+    // Only refused refreshes count: a phone network's address can carry thousands of good ones.
+    const refused = `refresh-refused:ip:${req.client.key}`;
+    if (await usedUp(db, refused, 120)) throw new HttpError(429, 'rate_limited', 'Too many requests. Please wait a little and try again.');
     const token = z.string().min(20).max(100);
     // Web clients send the token in the cookie (F6); native apps in the body.
     const web = isWebClient(req);
-    const presented = web ? refreshCookie(req) : undefined;
+    const presented = web ? refreshCookie(config, req) : undefined;
     if (web && !presented) throw new HttpError(401, 'session_ended', 'Please sign in again.');
     const { refreshToken } = web ? { refreshToken: parse(token, presented) } : parse(z.object({ refreshToken: token }), req.body);
     try {
       return deliverSession(config, req, reply, await refreshSession(ctx, refreshToken));
     } catch (e) {
+      if (e instanceof HttpError && e.status === 401) await hit(db, refused, 120, HOUR);
       // Clear the cookie only when the session is over, not when another tab won a race.
       if (web && e instanceof HttpError && e.status === 401) clearSessionCookie(config, reply);
       throw e;

@@ -81,7 +81,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
         id: p.userId, name: p.displayName, tone: p.tone, photo: rosterHeads.get(p.userId) ?? null, divisions: rep.divisions,
         week: dates.map((date) => mine.find((d) => d.date === date)?.state ?? null),
         calendarStale: mine.length === 0,
-        status: top ? `${STATUS_LABEL[top.a.status]} · ${top.c.title}` : p.photoCount < 3 ? 'Profile needs photos' : !p.hasReel ? 'Profile missing a reel' : null,
+        status: top ? `${STATUS_LABEL[top.a.status]} · ${top.c.title}` : p.photoCount < 3 ? 'Profile needs photos' : null,
       };
     });
     return { from: start, to: end, dates, talent, staleCount: talent.filter((t) => t.calendarStale).length };

@@ -371,7 +371,7 @@ The code is ready; it stays silent until you give it somewhere to send reports. 
 1. Sign up at UptimeRobot (free plan: checks every 5 minutes). When you sign up, check that the free plan's terms allow a business's site; if they don't, Better Stack's free tier works the same way.
 2. Add three HTTP(S) monitors:
    - `https://api.talented.sg/health`, keyword `"ok":true`
-   - `https://talented.sg/`
+   - `https://talented.sg/privacy` (not the home page: that one reads the database, and a check every 5 minutes would keep Neon awake and use up its free hours)
    - `https://app.talented.sg/`
 3. Install the UptimeRobot app for push alerts, and add your email as a second alert contact.
 4. Optionally add a public status page at `status.talented.sg`.
@@ -474,12 +474,12 @@ These are the limits as I understand them. Providers change them, so check each 
 
 | Service | Free allowance | What we use |
 |---|---|---|
-| Cloud Run | 2 million requests, 180,000 vCPU-seconds and 360,000 GiB-seconds a month, per billing account | 2 services and 2 jobs per environment; they scale to zero; max 1 (staging) and 4 (production) instances |
+| Cloud Run | 2 million requests, about 128,000 vCPU-seconds in Singapore (180,000 in cheaper regions) and 360,000 GiB-seconds a month, per billing account | 2 services and 2 jobs per environment; they scale to zero; max 1 (staging) and 4 (production) instances |
 | Artifact Registry | 0.5 GB storage | Images about 220 MB per commit, shared layers; old versions deleted after 7 days, 3 most recent kept |
 | Secret Manager | 6 active secret versions, 10,000 accesses a month | 2 secrets per environment (the API's secrets are one file) |
 | Cloud Scheduler | 3 jobs per billing account | 1 per environment |
 | Cloud Logging | 50 GiB per project a month; kept 30 days | Request logs |
-| Neon | Per project: 0.5 GB storage, a monthly allowance of compute hours, a restore window of a few hours | 1 project per environment |
+| Neon | Per project: 1 GB storage (0.5 GB on some pages), 100 CU-hours a month (400 hours at our size), a 6-hour restore window | 1 project per environment |
 | Cloudflare R2 | 10 GB storage, 1 million writes and 10 million reads a month, no download fees | Photos, 2 sizes each |
 | Cloudflare Pages | Unlimited bandwidth; we upload builds, so build minutes aren't used | Mobile web app |
 | Cloudflare DNS, proxy, Email Routing | Free | |
@@ -491,10 +491,10 @@ These are the limits as I understand them. Providers change them, so check each 
 | GitHub Actions | Free minutes for private repositories; unlimited for public | Nightly backup, about 1 minute |
 
 **Watch these first:**
-- Resend's 100 emails a day. Each sign-in is one email.
-- Neon's compute hours.
+- **Resend's 100 emails a day.** Each sign-in is one email. An alert fires at 70. Invite at most 60 people a day.
+- **Neon's compute hours.** When they run out, Neon suspends the database until next month and talented is down.
 
-Both will need a paid plan, or a second provider, before real traffic arrives.
+Both will need a paid plan before real traffic arrives. [LOAD.md](LOAD.md) has the sums.
 
 ## Rotating secrets (SECURITY.md §4.13)
 
@@ -519,5 +519,6 @@ Both will need a paid plan, or a second provider, before real traffic arrives.
    - apply
    - wait until it's Ready again
    - set it back to true and apply
-2. **Usage:** look at Google Cloud billing and Neon usage against the free-tier table above.
+2. **Usage:** look at Google Cloud billing and Neon usage against the free-tier table above. In the first month after launch, look at Neon every few days.
 3. **Expo builds:** check how many are left this month before planning a release.
+4. **`security.txt`:** its expiry date is in `apps/web/app/.well-known/security.txt/route.ts`. When less than 2 months are left, set it to 11 months ahead and deploy.

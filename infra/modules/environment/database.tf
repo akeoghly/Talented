@@ -9,6 +9,12 @@ resource "neon_project" "db" {
   pg_version                = 16
   history_retention_seconds = var.neon_history_retention_seconds
 
+  # The smallest compute, and no automatic growth: the free plan's hours run four times
+  # as long, and it carries ten times launch traffic (docs/LOAD.md). Without this, Neon
+  # may grow under load and use up the month's hours, which suspends the database.
+  autoscaling_limit_min_cu = 0.25
+  autoscaling_limit_max_cu = 0.25
+
   branch {
     name          = "main"
     database_name = "talented"

@@ -50,7 +50,7 @@ export default function Privacy() {
       <ul>
         <li><strong>Everyone:</strong> email address, name, and which kind of account you have.</li>
         <li><strong>Talent:</strong> date of birth (we check you’re 18 or over, then keep only the year), playing age, height, languages, area you’re based in, the kinds of work you do,
-          rates if you add them, photos, links to reels or self-tapes, availability calendar and agency.</li>
+          a short bio if you write one, photos, links to self-tapes, availability calendar and agency.</li>
         <li><strong>Agencies and companies:</strong> organisation name and UEN, the people on your team, castings, talent rosters and packages.</li>
         <li><strong>Using talented:</strong> applications, submissions, messages, callback invites, reports and blocks.</li>
       </ul>

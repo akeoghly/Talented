@@ -19,7 +19,9 @@ import type { TokenPair } from './sessions';
  */
 
 export const WEB_CLIENT_HEADER = 'x-talented-client';
-export const REFRESH_COOKIE = 'talented_rt';
+const isServer = (config: Config) => config.appEnv === 'staging' || config.appEnv === 'production';
+/** Browsers accept a __Secure- cookie only over HTTPS, so nobody on a plain connection can plant one (ASVS 3.3.1). */
+export const refreshCookieName = (config: Config) => (isServer(config) ? '__Secure-talented_rt' : 'talented_rt');
 const COOKIE_PATH = '/auth/refresh';
 /** Matches the 30-day idle limit; every refresh sets the cookie again. */
 const COOKIE_MAX_AGE_SEC = 30 * 24 * 3600;
@@ -27,14 +29,13 @@ const COOKIE_MAX_AGE_SEC = 30 * 24 * 3600;
 export const isWebClient = (req: FastifyRequest) => req.headers[WEB_CLIENT_HEADER] === 'web';
 
 function cookie(config: Config, value: string, maxAge: number) {
-  const secure = config.appEnv === 'staging' || config.appEnv === 'production';
   return [
-    `${REFRESH_COOKIE}=${value}`,
+    `${refreshCookieName(config)}=${value}`,
     `Path=${COOKIE_PATH}`,
     `Max-Age=${maxAge}`,
     'HttpOnly',
     'SameSite=Strict',
-    ...(secure ? ['Secure'] : []),
+    ...(isServer(config) ? ['Secure'] : []),
   ].join('; ');
 }
 
@@ -50,12 +51,12 @@ export function clearSessionCookie(config: Config, reply: FastifyReply) {
   reply.header('set-cookie', cookie(config, '', 0));
 }
 
-export function refreshCookie(req: FastifyRequest): string | undefined {
+export function refreshCookie(config: Config, req: FastifyRequest): string | undefined {
   const header = req.headers.cookie;
   if (!header) return undefined;
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === REFRESH_COOKIE) return part.slice(i + 1).trim() || undefined;
+    if (i > 0 && part.slice(0, i).trim() === refreshCookieName(config)) return part.slice(i + 1).trim() || undefined;
   }
   return undefined;
 }

@@ -33,6 +33,7 @@ export function Footer() {
             <Link href={LEGAL_PATHS.privacy}>Privacy</Link>
             <Link href={LEGAL_PATHS.guidelines}>Community guidelines</Link>
             <Link href={LEGAL_PATHS.noFees}>No fees, ever</Link>
+            <Link href="/security">Security</Link>
             <a href={`mailto:${COMPANY.emails.support}`}>Contact</a>
           </nav>
         </div>

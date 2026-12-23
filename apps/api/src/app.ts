@@ -6,8 +6,8 @@ import { redactPath } from '@talented/core';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import type { Db } from './db';
-import { sendError } from './http';
-import { ipKey, perIpLimit } from './ratelimit';
+import { readToken, sendError } from './http';
+import { ipKey, requestLimit } from './ratelimit';
 import { accountRoutes } from './routes/account';
 import { agencyRoutes } from './routes/agency';
 import { applicationRoutes } from './routes/applications';
@@ -116,7 +116,7 @@ export async function buildApp(opts: { db: Db; config: Config; services?: Servic
   });
   if (opts.config.edgeSecret) edgeOnly(app, opts.config.edgeSecret);
   identifyCaller(app, opts.config.webSecret);
-  perIpLimit(app);
+  requestLimit(app, async (req) => (await readToken(opts.config, req))?.id ?? null);
   securityHeaders(app, opts.config);
   // Ids in paths go straight into queries, and Postgres refuses a NUL character.
   app.addHook('onRequest', async (req, reply) => {

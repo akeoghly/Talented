@@ -20,3 +20,4 @@ apps/mobile/store/raw/
 # Android signing keys (RUNBOOK step 12)
 *.keystore
 *.jks
+scripts/load/.tmp/

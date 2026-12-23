@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import Fastify from 'fastify';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { buildApp, identifyCaller } from './app';
-import { loadConfig } from './config';
+import { loadConfig, type Config } from './config';
 import { applications, availability, castings, orgs, packages, representations, talentProfiles, users } from './db/schema';
 import { withoutValues } from './http';
-import { ipKey } from './ratelimit';
+import { ipKey, requestLimit } from './ratelimit';
 import { purgeDueAccounts } from './routes/account';
 import { finishAcraChecks } from './routes/admin';
+import { deliverSession, refreshCookie } from './webSession';
 import { harness, type Actor, type Harness } from './test/actors';
 
 /** Regression tests for the Phase C security review (docs/SECURITY.md §2, P1 to P19). */
@@ -78,6 +79,19 @@ describe('P2: sign-in codes hold up when requests arrive together', () => {
   });
 });
 
+describe('the web session cookie on servers (ASVS 3.3.1)', () => {
+  it('is Secure, HttpOnly and prefixed, and the unprefixed name is ignored', () => {
+    const config = { appEnv: 'production' } as Config;
+    const set: string[] = [];
+    const reply = { header: (_: string, v: string) => { set.push(v); } } as unknown as FastifyReply;
+    const req = (cookie?: string) => ({ headers: { 'x-talented-client': 'web', cookie } }) as unknown as FastifyRequest;
+    deliverSession(config, req(), reply, { accessToken: 'a', refreshToken: 'r'.repeat(43), expiresIn: 900 });
+    expect(set[0]).toMatch(/^__Secure-talented_rt=r+; Path=\/auth\/refresh; .*HttpOnly; SameSite=Strict; Secure$/);
+    expect(refreshCookie(config, req('__Secure-talented_rt=good'))).toBe('good');
+    expect(refreshCookie(config, req('talented_rt=planted'))).toBeUndefined();
+  });
+});
+
 describe('P3: who a rate limit counts', () => {
   it('counts an IPv6 customer once, however many addresses they use', () => {
     expect(ipKey('2001:db8:1:2:aaaa::1')).toBe(ipKey('2001:0db8:0001:0002:bbbb:cccc:dddd:eeee'));
@@ -85,6 +99,39 @@ describe('P3: who a rate limit counts', () => {
     expect(ipKey('::1')).toBe('0:0:0:0::/64');
     expect(ipKey('::ffff:203.0.113.9')).toBe('203.0.113.9');
     expect(ipKey('203.0.113.9')).toBe('203.0.113.9');
+  });
+
+  it('lets many signed-in people share one phone network’s address, and still limits each of them', async () => {
+    const app = (await import('fastify')).default();
+    identifyCaller(app);
+    requestLimit(app, async (req) => (req.headers.authorization as string | undefined) ?? null, 5);
+    app.get('/x', async () => ({}));
+    const get = async (who?: string, remoteAddress = '198.51.100.7') => (await app.inject({ url: '/x', remoteAddress, headers: who ? { authorization: who } : {} })).statusCode;
+    for (const who of ['ann', 'ben', 'cat', 'dee']) for (let i = 0; i < 5; i++) expect(await get(who)).toBe(200);
+    expect(await get('ann')).toBe(429);
+    // Someone else there is unaffected, signed in or not, and strangers get the smaller allowance.
+    expect(await get('eve')).toBe(200);
+    for (let i = 0; i < 5; i++) expect(await get()).toBe(200);
+    expect(await get()).toBe(429);
+    // One address still has a ceiling, whoever it says it is.
+    let last = 200;
+    for (let i = 0; i < 60 && last === 200; i++) last = await get(`made-up-${i}`);
+    expect(last).toBe(429);
+    await app.close();
+  });
+
+  it('counts refused refreshes from one address, never good ones', async () => {
+    const address = '198.51.100.8';
+    const refresh = (refreshToken: string) => h.app.inject({ method: 'POST', url: '/auth/refresh', payload: { refreshToken }, remoteAddress: address });
+    await open('POST', '/auth/code', { email: 'carrier@example.com' });
+    let token = (await open('POST', '/auth/verify', { email: 'carrier@example.com', code: h.codes.get('carrier@example.com') })).json().refreshToken as string;
+    for (let i = 0; i < 125; i++) {
+      const res = await refresh(token);
+      expect(res.statusCode).toBe(200);
+      token = res.json().refreshToken;
+    }
+    for (let i = 0; i < 120; i++) expect((await refresh('not-a-real-refresh-token')).statusCode).toBe(401);
+    expect((await refresh('not-a-real-refresh-token')).statusCode).toBe(429);
   });
 
   it('believes a visitor address only from our own website', async () => {

@@ -10,9 +10,11 @@ import { forVisitor } from './upstream';
  * API; browser scripts never see it.
  */
 
-export const ADMIN_COOKIE = 'talented_admin';
-export const ENROL_COOKIE = 'talented_admin_enrol';
-export const FLASH_COOKIE = 'talented_admin_message';
+/** Browsers accept a __Secure- cookie only over HTTPS, so nobody on a plain connection can plant one (ASVS 3.3.1). */
+const named = (name: string) => (process.env.NODE_ENV === 'production' ? `__Secure-${name}` : name);
+export const ADMIN_COOKIE = named('talented_admin');
+export const ENROL_COOKIE = named('talented_admin_enrol');
+export const FLASH_COOKIE = named('talented_admin_message');
 
 /** The message an action left for the page it sent you to, if the address says there is one. */
 export async function flashMessage(flag: string | undefined): Promise<string | null> {
