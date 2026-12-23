@@ -12,14 +12,17 @@ export function RoleTabs({ tabs }: { tabs: TabDef[] }) {
       tabBarActiveTintColor: colors.primary,
       tabBarInactiveTintColor: colors.muted,
       tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.line, height: 84, paddingTop: 6 },
-      tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 11 },
+      // The bar has a fixed height, as phones' own tab bars do, so its labels don't grow.
+      tabBarAllowFontScaling: false,
+      tabBarLabelStyle: { fontFamily: fonts.bodyMedium, fontSize: 12 },
       sceneStyle: { backgroundColor: colors.paper },
     }}>
       {tabs.map(({ name, title, icon: I, badge }) => (
         <Tabs.Screen key={name} name={name} options={{
           title,
+          tabBarAccessibilityLabel: badge ? `${title}, ${badge} unread` : title,
           tabBarBadge: badge ? badge : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.primary, fontFamily: fonts.bodySemi, fontSize: 10 },
+          tabBarBadgeStyle: { backgroundColor: colors.primary, fontFamily: fonts.bodySemi, fontSize: 11 },
           tabBarIcon: ({ color, focused }) => <I size={24} color={color} strokeWidth={focused ? 2.25 : 1.75} />,
         }} />
       ))}

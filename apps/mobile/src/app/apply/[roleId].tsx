@@ -7,7 +7,7 @@ import { selfTapeHost } from '@talented/core';
 import { api } from '@/lib/api';
 import type { CastingView, RoleView } from '@/lib/types';
 import { shortDate } from '@/lib/format';
-import { Body, Button, CheckRow, Field, H1, H2, Label, Loading, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { Body, Button, CheckRow, ErrorText, ErrorView, Field, H1, H2, Label, Loading, Row, Screen, Small, TopBar } from '@/ui/kit';
 import { colors, type } from '@/ui/theme';
 
 /** Two-tap apply: confirm dates, answer the one question, send. */
@@ -35,7 +35,7 @@ export default function Apply() {
     },
   });
 
-  if (!found) return <Screen><TopBar onClose />{q.isLoading ? <Loading /> : <Body>That role isn’t available any more.</Body>}</Screen>;
+  if (!found) return <Screen><TopBar onClose />{q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : <Body>That role isn’t available any more.</Body>}</Screen>;
   const { c, r } = found as { c: CastingView; r: RoleView };
   const allDates = [...(r.fittingDate ? [r.fittingDate] : []), ...r.shootDates];
 
@@ -58,7 +58,7 @@ export default function Apply() {
   const ready = dates.length === allDates.length && tapeOk && (!needTape || tape.trim() !== '');
   return (
     <Screen footer={<>
-      {send.error ? <Small style={{ color: colors.ink }}>⚠ {send.error.message}</Small> : null}
+      <ErrorText>{send.error?.message}</ErrorText>
       <Button title={`Apply for ${r.fee}`} onPress={() => send.mutate()} busy={send.isPending} disabled={!ready} />
     </>}>
       <TopBar onClose sub={c.title} title={r.name} />

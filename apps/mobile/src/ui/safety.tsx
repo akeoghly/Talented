@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
-import { Button, Field, H2, RadioCard, Small } from '@/ui/kit';
+import { Button, ErrorText, Field, H2, RadioCard, RadioGroup, Small } from '@/ui/kit';
 import { colors } from '@/ui/theme';
 
 export type ReportSubject = { type: 'user' | 'message' | 'casting'; id: string; label: string };
@@ -38,9 +38,11 @@ export function ReportSheet({ subject, onClose }: { subject: ReportSubject | nul
           <>
             <H2>Report {subject?.label}</H2>
             <Small>Only the talented team sees this.</Small>
-            {REASONS.map((r) => <RadioCard key={r.value} title={r.title} sub={r.sub} selected={reason === r.value} onPress={() => setReason(r.value)} />)}
+            <RadioGroup label="Reason" style={{ gap: 12 }}>
+              {REASONS.map((r) => <RadioCard key={r.value} title={r.title} sub={r.sub} selected={reason === r.value} onPress={() => setReason(r.value)} />)}
+            </RadioGroup>
             <Field label="Anything else we should know? (optional)" value={note} onChangeText={setNote} multiline maxLength={1000} />
-            {send.error ? <Small style={{ color: colors.coral700 }}>{send.error instanceof ApiError ? send.error.message : 'Couldn’t send. Try again.'}</Small> : null}
+            {send.error ? <ErrorText>{send.error instanceof ApiError ? send.error.message : 'Couldn’t send. Try again.'}</ErrorText> : null}
             <Button title="Send report" disabled={!reason || (reason === 'other' && !note.trim())} busy={send.isPending} onPress={() => send.mutate()} />
             <Button kind="ghost" title="Cancel" onPress={close} />
           </>
@@ -54,8 +56,10 @@ export function ReportSheet({ subject, onClose }: { subject: ReportSubject | nul
 export function ActionMenu({ open, onClose, actions }: { open: boolean; onClose(): void; actions: Array<{ label: string; onPress(): void; destructive?: boolean }> }) {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(23,19,42,0.35)', justifyContent: 'flex-end' }} onPress={onClose} accessibilityLabel="Close menu">
-        <View style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, paddingBottom: 32, gap: 4 }}>
+      {/* The dimmed background is beside the menu, not around it: a screen reader treats everything inside a button as one button. */}
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(23,19,42,0.35)' }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu" />
+        <View accessibilityViewIsModal style={{ backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 12, paddingBottom: 32, gap: 4 }}>
           {actions.map((a) => (
             <Pressable key={a.label} onPress={() => { onClose(); a.onPress(); }} accessibilityRole="button"
               style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12, backgroundColor: pressed ? colors.paper : 'transparent' })}>
@@ -64,7 +68,7 @@ export function ActionMenu({ open, onClose, actions }: { open: boolean; onClose(
           ))}
           <Button kind="ghost" title="Cancel" onPress={onClose} />
         </View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }

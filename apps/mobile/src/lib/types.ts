@@ -98,6 +98,12 @@ export interface RosterMember {
   inProgress: Array<{ id: string; status: ApplicationStatus; statusLabel: string; castingTitle: string; roleName: string; source: string }>;
 }
 
+/** A client link the agency made (GET /packages). */
+export interface PackageView {
+  id: string; title: string; clientName: string; talentIds: string[]; url: string;
+  expiresAt: string; createdAt: string; revokedAt: string | null; viewCount: number; lastViewedAt: string | null;
+}
+
 export interface ApplicantsResponse {
   casting: Omit<CastingView, 'roles'> & { clientName: string | null };
   roles: RoleView[];

@@ -23,7 +23,7 @@ export function InboxScreen({ intro }: { intro?: string }) {
         ]} />
         {intro ? <Small>{intro}</Small> : null}
       </View>
-      {q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : (
+      {q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : (
         <FlatList
           data={rows}
           keyExtractor={(t) => t.id}

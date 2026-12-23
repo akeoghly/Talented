@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { CalendarDays, ChevronRight, UserCog } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DeletionBanner } from '@/ui/account';
-import { Body, Button, Divider, H1, H3, Label, Portrait, Row, Screen, Small } from '@/ui/kit';
+import { Body, Button, Divider, ErrorText, H1, H3, Label, Portrait, Row, Screen, Small, SwitchRow } from '@/ui/kit';
 import { PhotoStrip } from '@/ui/photos';
 import { Verified } from '@/ui/cards';
 import { colors, type } from '@/ui/theme';
@@ -19,9 +19,11 @@ const RULE: Record<string, string> = {
 export default function Profile() {
   const { me, switchRole, refresh } = useAuth();
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const setOpen = async (open: boolean) => {
-    setSaving(true);
-    try { await api('/me/talent/settings', { method: 'PATCH', body: { openToRepresentation: open } }); await refresh(); } finally { setSaving(false); }
+    setSaving(true); setError(null);
+    try { await api('/me/talent/settings', { method: 'PATCH', body: { openToRepresentation: open } }); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Couldn’t save. Try again.'); } finally { setSaving(false); }
   };
   const p = me?.profile;
   const others = (me?.user.roles ?? []).filter((r) => r !== 'talent');
@@ -51,14 +53,9 @@ export default function Profile() {
             </>
           ) : (
             <>
-              <Row gap={12} style={{ justifyContent: 'space-between' }}>
-                <View style={{ flex: 1 }}>
-                  <H3>Open to representation</H3>
-                  <Small>{p?.openToRepresentation ? 'Verified agencies can find you in Scout and message you.' : 'Off: agencies can’t find you in Scout.'}</Small>
-                </View>
-                <Switch value={!!p?.openToRepresentation} disabled={saving} onValueChange={setOpen}
-                  trackColor={{ true: colors.primary, false: colors.line }} accessibilityLabel="Open to representation" />
-              </Row>
+              <SwitchRow label="Open to representation" value={!!p?.openToRepresentation} disabled={saving} onChange={setOpen}
+                sub={p?.openToRepresentation ? 'Verified agencies can find you in Scout and message you.' : 'Off: agencies can’t find you in Scout.'} />
+              <ErrorText>{error}</ErrorText>
             </>
           )}
         </View>

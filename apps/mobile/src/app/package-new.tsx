@@ -1,17 +1,18 @@
 import { useState } from 'react';
-import { Share, Switch, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react-native';
 import { api } from '@/lib/api';
 import type { RosterWeek } from '@/lib/types';
 import { shortDate } from '@/lib/format';
-import { Body, Button, CheckRow, Divider, Field, H1, H2, Loading, Portrait, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { Body, Button, CheckRow, Divider, ErrorText, ErrorView, Field, H1, H2, Loading, Portrait, Screen, Small, SwitchRow, TopBar } from '@/ui/kit';
 import { colors, type } from '@/ui/theme';
 
 type Show = { photos: boolean; sizes: boolean; reels: boolean; rates: boolean };
 
 export default function NewPackage() {
+  const qc = useQueryClient();
   const roster = useQuery({ queryKey: ['roster', null], queryFn: () => api<RosterWeek>('/agency/roster') });
   const [title, setTitle] = useState('');
   const [client, setClient] = useState('');
@@ -19,6 +20,7 @@ export default function NewPackage() {
   const [show, setShow] = useState<Show>({ photos: true, sizes: true, reels: true, rates: false });
   const make = useMutation({
     mutationFn: () => api<{ url: string; expiresAt: string }>('/packages', { body: { title, clientName: client, talentIds: picked, show, expiresInDays: 14 } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['packages'] }),
   });
 
   if (make.data) {
@@ -32,7 +34,7 @@ export default function NewPackage() {
         <View style={{ gap: 14, paddingTop: 24 }}>
           <CircleCheck size={44} color={colors.primary} strokeWidth={1.75} />
           <H1>Package ready</H1>
-          <Body style={{ color: colors.muted }}>{client} can open it without an account. It never shows contact details and expires on {shortDate(expiresAt)}.</Body>
+          <Body style={{ color: colors.muted }}>{client} can open it without an account. It never shows contact details and expires on {shortDate(expiresAt)}. You can turn it off any time in Packages.</Body>
           <Text selectable style={[type.small, { color: colors.ink }]}>{url}</Text>
         </View>
       </Screen>
@@ -41,7 +43,7 @@ export default function NewPackage() {
 
   return (
     <Screen footer={<>
-      {make.error ? <Small style={{ color: colors.ink }}>⚠ {make.error.message}</Small> : null}
+      <ErrorText>{make.error?.message}</ErrorText>
       <Button title={`Create link${picked.length ? ` · ${picked.length} talent` : ''}`} busy={make.isPending}
         disabled={title.trim().length < 2 || client.trim().length < 2 || !picked.length} onPress={() => make.mutate()} />
     </>}>
@@ -51,13 +53,12 @@ export default function NewPackage() {
         <Field label="Client" value={client} onChangeText={setClient} placeholder="Who it’s for" />
         <H2>Show</H2>
         {(['photos', 'sizes', 'reels', 'rates'] as const).map((k) => (
-          <Row key={k} style={{ justifyContent: 'space-between', minHeight: 44 }}>
-            <Body>{{ photos: 'Photos', sizes: 'Height and languages', reels: 'Reels', rates: 'Rates' }[k]}</Body>
-            <Switch value={show[k]} onValueChange={(v) => setShow({ ...show, [k]: v })} trackColor={{ true: colors.primary, false: colors.chip }} />
-          </Row>
+          <SwitchRow key={k} label={{ photos: 'Photos', sizes: 'Height and languages', reels: 'Reels', rates: 'Rates' }[k]}
+            value={show[k]} onChange={(v) => setShow({ ...show, [k]: v })} />
         ))}
         <H2>Talent</H2>
-        {roster.isLoading ? <Loading /> : (roster.data?.talent ?? []).map((t, i) => (
+        {roster.isLoading ? <Loading /> : !roster.data ? <ErrorView error={roster.error} retry={roster.refetch} />
+          : roster.data.talent.length === 0 ? <Small>No one on your roster yet, so there’s no one to add.</Small> : (roster.data?.talent ?? []).map((t, i) => (
           <View key={t.id}>
             {i ? <Divider /> : null}
             <CheckRow checked={picked.includes(t.id)} label={t.name} sub={t.divisions.join(', ').toUpperCase()}

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight } from 'lucide-react-native';
 import type { Role } from '@talented/core';
 import { homeFor, useAuth } from '@/lib/auth';
-import { Body, Button, Small } from '@/ui/kit';
+import { Body, Button, ErrorText, Small } from '@/ui/kit';
 import { colors, fonts } from '@/ui/theme';
 
 const BANDS: Array<{ role: Role; title: string; sub: string; bg: string; fg: string }> = [
@@ -13,6 +13,9 @@ const BANDS: Array<{ role: Role; title: string; sub: string; bg: string; fg: str
   { role: 'agency', title: 'I run an agency', sub: 'Your roster, submissions and bookings', bg: colors.ink, fg: '#FFFFFF' },
   { role: 'company', title: 'I’m hiring', sub: 'Post a casting, get verified applicants', bg: colors.coral, fg: colors.ink },
 ];
+
+/** Demo sign-in exists only in a development app talking to a local API; servers refuse it (F1). */
+const DEMO = !process.env.EXPO_PUBLIC_APP_ENV;
 
 export default function Welcome() {
   const { me, role, demoSignIn } = useAuth();
@@ -32,31 +35,31 @@ export default function Welcome() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.paper }}>
       <View style={{ paddingHorizontal: 24, paddingTop: 28, paddingBottom: 20 }}>
-        <Text style={st.word}>Talented</Text>
+        <Text style={st.word} accessibilityRole="header">Talented</Text>
         <Body style={{ color: colors.muted, marginTop: 6 }}>Castings, agencies and talent in Singapore. One verified place.</Body>
       </View>
       <View style={{ flex: 1 }}>
         {BANDS.map((b) => (
           <Pressable key={b.role} onPress={() => router.push({ pathname: '/sign-in', params: { as: b.role } })}
-            onLongPress={() => demo(b.role)} accessibilityRole="button" accessibilityHint="Long press for a demo account"
+            accessibilityRole="button"
             style={({ pressed }) => [st.band, { backgroundColor: b.bg, opacity: pressed ? 0.92 : 1 }]}>
             <View style={{ flex: 1 }}>
               <Text style={[st.bandTitle, { color: b.fg }]}>{b.title}</Text>
               <Text style={[st.bandSub, { color: b.fg }]}>{busy === b.role ? 'Signing in…' : b.sub}</Text>
             </View>
-            <ArrowRight size={26} color={b.fg} strokeWidth={1.75} />
+            <ArrowRight aria-hidden size={26} color={b.fg} strokeWidth={1.75} />
           </Pressable>
         ))}
       </View>
-      <View style={{ padding: 20, gap: 10 }}>
-        {error ? <Small style={{ color: colors.ink }}>{error}</Small> : null}
+      {DEMO ? <View style={{ padding: 20, gap: 10 }}>
+        <ErrorText>{error}</ErrorText>
         <Small>Trying it out? Open a demo account:</Small>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button small kind="outline" title="Talent" busy={busy === 'talent'} onPress={() => demo('talent')} style={{ flex: 1 }} />
           <Button small kind="outline" title="Agency" busy={busy === 'agency'} onPress={() => demo('agency')} style={{ flex: 1 }} />
           <Button small kind="outline" title="Company" busy={busy === 'company'} onPress={() => demo('company')} style={{ flex: 1 }} />
         </View>
-      </View>
+      </View> : null}
     </SafeAreaView>
   );
 }

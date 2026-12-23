@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react-native';
@@ -7,7 +7,7 @@ import { addDays, type CastingInput } from '@talented/core';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { CATEGORY_LABEL, MODE_LABEL } from '@/lib/format';
-import { Body, Button, Chip, Divider, Field, H2, Label, RadioCard, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { Button, Chip, ErrorText, Divider, Field, H2, Label, RadioCard, RadioGroup, Row, Screen, SwitchRow, TopBar } from '@/ui/kit';
 import { colors } from '@/ui/theme';
 
 type Mode = CastingInput['roles'][number]['applicationMode'];
@@ -76,23 +76,20 @@ export default function Post() {
 
   return (
     <Screen footer={<>
-      {post.error ? <Small style={{ color: colors.ink }}>⚠ {post.error.message}</Small> : null}
+      <ErrorText>{post.error?.message}</ErrorText>
       <Button title="Post casting" disabled={!ready} busy={post.isPending} onPress={() => post.mutate()} />
     </>}>
       <TopBar onClose title="Post a casting" />
       <View style={{ gap: 18 }}>
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Family for telco TVC" />
-        <View style={{ gap: 8 }}>
+        <RadioGroup label="Type" style={{ gap: 8 }}>
           <Label>Type</Label>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
-            {Object.entries(CATEGORY_LABEL).map(([v, l]) => <Chip key={v} label={l} active={category === v} onPress={() => setCategory(v as CastingInput['category'])} />)}
+            {Object.entries(CATEGORY_LABEL).map(([v, l]) => <Chip one key={v} label={l} active={category === v} onPress={() => setCategory(v as CastingInput['category'])} />)}
           </Row>
-        </View>
+        </RadioGroup>
         <Field label={isAgency ? 'Client' : 'Brand (optional)'} value={client} onChangeText={setClient} placeholder={isAgency ? 'Who came to you' : 'Shown to talent unless hidden'} />
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}><Body>Hide the client’s name</Body><Small>Talent see a description instead</Small></View>
-          <Switch value={hidden} onValueChange={setHidden} trackColor={{ true: colors.primary, false: colors.chip }} />
-        </Row>
+        <SwitchRow label="Hide the client’s name" sub="Talent see a description instead" value={hidden} onChange={setHidden} />
         {hidden ? <Field label="Describe the client" value={descriptor} onChangeText={setDescriptor} placeholder="e.g. a skincare brand" /> : null}
         <Row gap={10}>
           <Field label="Location" value={location} onChangeText={setLocation} placeholder="e.g. Studio, Tai Seng" style={{ flex: 1 }} />
@@ -122,19 +119,21 @@ export default function Post() {
               <Field label="to" value={r.ageMax} onChangeText={(v) => setRole(i, { ageMax: v })} keyboardType="number-pad" style={{ flex: 1 }} />
               <Field label="Fee (S$)" value={r.fee} onChangeText={(v) => setRole(i, { fee: v })} keyboardType="decimal-pad" style={{ flex: 1.3 }} />
             </Row>
-            <Row gap={8} style={{ flexWrap: 'wrap' }}>
-              {UNITS.map(([v, l]) => <Chip key={v} label={l} active={r.feeUnit === v} onPress={() => setRole(i, { feeUnit: v })} />)}
-            </Row>
+            <RadioGroup label="The fee is" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {UNITS.map(([v, l]) => <Chip one key={v} label={l} active={r.feeUnit === v} onPress={() => setRole(i, { feeUnit: v })} />)}
+            </RadioGroup>
             <Field label="Shoot dates" value={r.shootDates} onChangeText={(v) => setRole(i, { shootDates: v })} placeholder="YYYY-MM-DD, YYYY-MM-DD" />
             <Field label="Fitting date (optional)" value={r.fittingDate} onChangeText={(v) => setRole(i, { fittingDate: v })} placeholder="YYYY-MM-DD" />
+            <RadioGroup label="Who can apply" style={{ gap: 14 }}>
             <Label>Who can apply</Label>
             {modes.map((m) => <RadioCard key={m} title={MODE_LABEL[m]!} selected={r.mode === m} onPress={() => setRole(i, { mode: m })}
               sub={m === 'open' ? 'Talent apply directly; represented talent are linked to their agency' : undefined} />)}
+            </RadioGroup>
             <Field label="One screening question (optional)" value={r.question} onChangeText={(v) => setRole(i, { question: v })} placeholder="e.g. Can you drive manual?" />
             <Label>Self-tape</Label>
-            <Row gap={8}>
-              {(['none', 'optional', 'required'] as const).map((v) => <Chip key={v} label={v[0]!.toUpperCase() + v.slice(1)} active={r.selfTape === v} onPress={() => setRole(i, { selfTape: v })} />)}
-            </Row>
+            <RadioGroup label="Self-tape" style={{ flexDirection: 'row', gap: 8 }}>
+              {(['none', 'optional', 'required'] as const).map((v) => <Chip one key={v} label={v[0]!.toUpperCase() + v.slice(1)} active={r.selfTape === v} onPress={() => setRole(i, { selfTape: v })} />)}
+            </RadioGroup>
           </View>
         ))}
         {roles.length < 10 ? <Button kind="outline" title="Add another role" icon={<Plus size={18} color={colors.ink} />} onPress={() => setRoles([...roles, blankRole()])} /> : null}

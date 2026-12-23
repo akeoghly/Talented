@@ -24,7 +24,7 @@ export default function Today() {
               <Small>{d?.agency.name ?? ' '}</Small>
               <H1>Today</H1>
             </View>
-            <Pressable onPress={() => router.push('/account')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Account"
+            <Pressable onPress={() => router.push('/account')} accessibilityRole="button" accessibilityLabel="Account and data"
               style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
               <UserCog size={22} color={colors.ink} strokeWidth={1.75} />
             </Pressable>
@@ -66,7 +66,7 @@ export default function Today() {
               <H2>Open to submissions</H2>
               <Small>Castings from other posters you can submit your roster to.</Small>
             </View>
-            {d.newCastings.map((c, i) => {
+            {d.newCastings.length === 0 ? <View style={{ paddingHorizontal: 20 }}><Empty title="Nothing new" body="Castings open to agencies show up here as they’re posted." /></View> : d.newCastings.map((c, i) => {
               const closes = closesLabel(c.closesAt);
               return (
                 <View key={c.id}>

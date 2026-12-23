@@ -1,14 +1,13 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { contactDetailsIn } from '@talented/core';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { LANGS, toggle, WORK } from '@/lib/options';
 import type { Photo } from '@/lib/types';
-import { Button, Chip, Field, H3, Label, Loading, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { Button, Chip, ErrorText, Field, Label, Loading, Row, Screen, Small, SwitchRow, TopBar } from '@/ui/kit';
 import { PhotoManager } from '@/ui/photos';
-import { colors } from '@/ui/theme';
 
 /** Talent profile editing (B10): photos and everything on the comp card. */
 export default function ProfileEdit() {
@@ -75,7 +74,7 @@ export default function ProfileEdit() {
   return (
     <Screen footer={
       <View style={{ gap: 8 }}>
-        {error ? <Small style={{ color: colors.coral700 }}>{error}</Small> : null}
+        <ErrorText>{error}</ErrorText>
         <Button title="Save profile" onPress={save} disabled={!ok} busy={saving} />
       </View>
     }>
@@ -91,9 +90,9 @@ export default function ProfileEdit() {
         <View style={{ gap: 6 }}>
           <Row gap={12}>
             <Field label="Playing age from" value={ageMin} onChangeText={setAgeMin} keyboardType="number-pad" style={{ flex: 1 }} />
-            <Field label="to" value={ageMax} onChangeText={setAgeMax} keyboardType="number-pad" style={{ flex: 1 }} />
+            <Field label="Playing age to" value={ageMax} onChangeText={setAgeMax} keyboardType="number-pad" style={{ flex: 1 }} />
           </Row>
-          {problems.age ? <Small style={{ color: colors.coral700 }}>{problems.age}</Small> : <Small>The ages you can believably play on screen.</Small>}
+          {problems.age ? <ErrorText>{problems.age}</ErrorText> : <Small>The ages you can believably play on screen.</Small>}
         </View>
 
         <Field label="Height (cm)" value={height} onChangeText={setHeight} keyboardType="number-pad" placeholder="Optional" error={problems.height} />
@@ -107,7 +106,7 @@ export default function ProfileEdit() {
             <Field label="Another language" value={otherLang} onChangeText={setOtherLang} onSubmitEditing={addLang} style={{ flex: 1 }} />
             <Button small kind="outline" title="Add" onPress={addLang} disabled={otherLang.trim().length < 2} style={{ alignSelf: 'flex-end' }} />
           </Row>
-          {problems.langs ? <Small style={{ color: colors.coral700 }}>{problems.langs}</Small> : null}
+          <ErrorText>{problems.langs}</ErrorText>
         </View>
 
         <View style={{ gap: 8 }}>
@@ -115,7 +114,7 @@ export default function ProfileEdit() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {WORK.map(([v, l]) => <Chip key={v} label={l} active={work.includes(v)} onPress={() => setWork(toggle(work, v))} />)}
           </View>
-          {problems.work ? <Small style={{ color: colors.coral700 }}>{problems.work}</Small> : null}
+          <ErrorText>{problems.work}</ErrorText>
         </View>
 
         <Field label="Where you’re based" value={region} onChangeText={setRegion} placeholder="e.g. Tampines" hint="An area, never your address." error={problems.region} />
@@ -124,13 +123,8 @@ export default function ProfileEdit() {
           hint={`${bio.length}/600 · No phone numbers, emails, links or handles.`} error={problems.bio} />
 
         {me?.representation ? null : (
-          <Row gap={12} style={{ justifyContent: 'space-between' }}>
-            <View style={{ flex: 1 }}>
-              <H3>Open to representation</H3>
-              <Small>{open ? 'Verified agencies can find you in Scout.' : 'Off: agencies can’t find you in Scout.'}</Small>
-            </View>
-            <Switch value={open} onValueChange={setOpen} trackColor={{ true: colors.primary, false: colors.line }} accessibilityLabel="Open to representation" />
-          </Row>
+          <SwitchRow label="Open to representation" value={open} onChange={setOpen}
+            sub={open ? 'Verified agencies can find you in Scout.' : 'Off: agencies can’t find you in Scout.'} />
         )}
       </View>
     </Screen>

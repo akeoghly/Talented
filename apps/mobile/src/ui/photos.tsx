@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImagePlus, Star, Trash2, X } from 'lucide-react-native';
 import { api, ApiError } from '@/lib/api';
 import type { Photo } from '@/lib/types';
-import { Small } from './kit';
+import { ErrorText, Small } from './kit';
 import { colors, type } from './theme';
 
 /** A row of photo thumbnails; tapping one opens it full size. */
@@ -30,7 +30,7 @@ export function PhotoViewer({ photos, index, onClose }: { photos: Photo[]; index
   const p = index === null ? null : photos[index];
   return (
     <Modal visible={!!p} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(10,8,20,0.94)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Close photo">
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(10,8,20,0.94)', alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityLabel={index === null ? 'Close photo' : `Photo ${index + 1} of ${photos.length}. Close`}>
         {p ? <Image source={{ uri: p.url }} style={{ width: width - 24, height: height - 120 }} resizeMode="contain" /> : null}
         <View style={{ position: 'absolute', top: 48, right: 20 }}><X color="#fff" size={28} /></View>
       </Pressable>
@@ -77,12 +77,12 @@ export function PhotoManager({ photos, onChange, max = 12 }: { photos: Photo[]; 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {photos.map((p, i) => (
           <View key={p.id} style={{ width: 100, gap: 6, opacity: busy === p.id ? 0.4 : 1 }}>
-            <Image source={{ uri: p.thumbUrl }} style={{ width: 100, height: 125, borderRadius: 12, backgroundColor: colors.segment }} accessibilityLabel={i === 0 ? 'Headshot' : `Photo ${i + 1}`} />
+            <Image source={{ uri: p.thumbUrl }} style={{ width: 100, height: 125, borderRadius: 12, backgroundColor: colors.segment }} accessible accessibilityRole="image" accessibilityLabel={i === 0 ? 'Headshot' : `Photo ${i + 1}`} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               {i === 0
                 ? <Text style={[type.small, { color: colors.primary800, fontWeight: '600' }]}>Headshot</Text>
-                : <IconButton label="Make this the headshot" onPress={() => makeHeadshot(p)} disabled={!!busy}><Star size={18} color={colors.ink} /></IconButton>}
-              <IconButton label="Delete photo" onPress={() => remove(p)} disabled={!!busy}><Trash2 size={18} color={colors.ink} /></IconButton>
+                : <IconButton label={`Make photo ${i + 1} the headshot`} onPress={() => makeHeadshot(p)} disabled={!!busy}><Star size={18} color={colors.ink} /></IconButton>}
+              <IconButton label={i === 0 ? 'Delete headshot' : `Delete photo ${i + 1}`} onPress={() => remove(p)} disabled={!!busy}><Trash2 size={18} color={colors.ink} /></IconButton>
             </View>
           </View>
         ))}
@@ -94,7 +94,7 @@ export function PhotoManager({ photos, onChange, max = 12 }: { photos: Photo[]; 
           </Pressable>
         ) : null}
       </View>
-      {error ? <Small style={{ color: colors.coral700 }}>{error}</Small> : null}
+      <ErrorText>{error}</ErrorText>
       <Small>Up to {max} photos. Agencies and casting teams see them only once they’re verified. We remove location and camera details from every photo.</Small>
     </View>
   );
@@ -102,8 +102,8 @@ export function PhotoManager({ photos, onChange, max = 12 }: { photos: Photo[]; 
 
 function IconButton({ children, label, onPress, disabled }: { children: React.ReactNode; label: string; onPress(): void; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
-      style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} 
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
       {children}
     </Pressable>
   );

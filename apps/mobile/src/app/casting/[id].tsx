@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 import type { CastingView, RoleView } from '@/lib/types';
 import { CATEGORY_LABEL, closesLabel, MODE_LABEL, shortDate } from '@/lib/format';
 import { Verified } from '@/ui/cards';
-import { Body, Button, Divider, ErrorView, Fact, H1, H3, Label, Loading, Pill, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { Body, Button, Divider, ErrorText, ErrorView, Fact, H1, H3, Label, Loading, Pill, Row, Screen, Small, TopBar } from '@/ui/kit';
 import { colors, type } from '@/ui/theme';
 import { ReportSheet, type ReportSubject } from '@/ui/safety';
 
@@ -30,12 +30,13 @@ export default function CastingDetail() {
   const closes = closesLabel(c.closesAt);
 
   return (
-    <Screen footer={mine ? (
+    <Screen footer={mine ? (<>
+      <ErrorText>{close.error?.message}</ErrorText>
       <Row gap={8}>
         <Button title="Applicants" onPress={() => router.push(`/applicants/${c.id}`)} style={{ flex: 1 }} />
         {c.status === 'open' ? <Button kind="outline" title="Close" busy={close.isPending} onPress={() => close.mutate()} /> : null}
       </Row>
-    ) : undefined}>
+    </>) : undefined}>
       <TopBar sub={CATEGORY_LABEL[c.category]} />
       <View style={{ gap: 16 }}>
         <View style={{ gap: 6 }}>

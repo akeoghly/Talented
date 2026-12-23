@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { MessageView, ThreadDetail } from '@/lib/types';
 import { messageTime, shortDate, time12 } from '@/lib/format';
-import { Button, ErrorView, Field, H3, Loading, Row, Small, TopBar } from '@/ui/kit';
+import { Button, ErrorText, ErrorView, Field, H3, Loading, Row, Small, TopBar } from '@/ui/kit';
 import { colors, fonts, type } from '@/ui/theme';
 import { ActionMenu, ReportSheet, type ReportSubject } from '@/ui/safety';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,7 +56,7 @@ export default function Thread() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TopBar title={others.map((o) => o.org ?? o.name).join(', ') || 'Conversation'} sub={t?.subject}
           right={others.length ? (
-            <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report or block" style={{ padding: 8 }}>
+            <Pressable onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel="Report or block" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Ellipsis size={24} color={colors.ink} />
             </Pressable>
           ) : undefined} />
@@ -93,7 +93,8 @@ export default function Thread() {
               }
               return (
                 <Pressable onLongPress={mine ? undefined : () => setReporting({ type: 'message', id: m.id, label: 'this message' })}
-                  accessibilityHint={mine ? undefined : 'Long press to report'} style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
+                  accessibilityHint={mine ? undefined : 'Long press to report'}
+                  accessibilityActions={mine ? undefined : [{ name: 'report', label: 'Report this message' }]} onAccessibilityAction={() => setReporting({ type: 'message', id: m.id, label: 'this message' })} style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 2 }}>
                   {!mine && others.length > 1 ? <Small>{nameOf(m.senderId)}</Small> : null}
                   <View style={[st.bubble, mine ? st.mine : st.theirs, m.held && { opacity: 0.6 }]}>
                     <Text style={[type.body, mine && { color: '#FFF' }]}>{m.body}</Text>
@@ -104,6 +105,7 @@ export default function Thread() {
             }}
           />
         )}
+        {respond.error ?? block.error ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><ErrorText>{(respond.error ?? block.error)!.message}</ErrorText></View> : null}
         {inviting && t ? <InviteForm threadId={t.id} onDone={() => { setInviting(false); qc.invalidateQueries({ queryKey: ['thread', id] }); }} onCancel={() => setInviting(false)} /> : (
           t && t.blocked.length ? (
             <View style={[st.composer, { gap: 8 }]}>
@@ -114,7 +116,7 @@ export default function Thread() {
             </View>
           ) : <View style={st.composer}>
             {notice ? <Small style={{ color: colors.ink }}>{notice}</Small> : null}
-            {send.error ? <Small style={{ color: colors.ink }}>⚠ {send.error.message}</Small> : null}
+            <ErrorText>{send.error?.message}</ErrorText>
             {isOrg && t?.kind === 'casting' ? (
               <Pressable onPress={() => setInviting(true)} style={st.inviteBtn} accessibilityRole="button">
                 <CalendarClock size={18} color={colors.primary800} />
@@ -182,7 +184,7 @@ function InviteForm({ threadId, onDone, onCancel }: { threadId: string; onDone()
       </Row>
       <Field label="Area" value={area} onChangeText={setArea} placeholder="e.g. Tanjong Pagar" />
       <Field label="Exact address" value={address} onChangeText={setAddress} hint="Only shown once the talent confirms." />
-      {m.error ? <Small style={{ color: colors.ink }}>⚠ {m.error.message}</Small> : null}
+      <ErrorText>{m.error?.message}</ErrorText>
       <Row gap={8}>
         <Button small title="Send invite" busy={m.isPending} onPress={() => m.mutate()} style={{ flex: 1 }}
           disabled={!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time) || area.length < 2 || address.length < 5} />
@@ -200,7 +202,7 @@ const st = StyleSheet.create({
   held: { flexDirection: 'row', gap: 10, backgroundColor: colors.coral, borderRadius: 14, padding: 12, alignItems: 'flex-start' },
   invite: { width: '86%', backgroundColor: colors.surface, borderRadius: 16, padding: 14, gap: 6, borderLeftWidth: 4, borderLeftColor: colors.primary },
   composer: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, gap: 8, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  inviteBtn: { flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.primary50 },
+  inviteBtn: { flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.primary50 },
   input: { flex: 1, minHeight: 44, maxHeight: 120, borderRadius: 22, backgroundColor: colors.paper, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontFamily: fonts.body, fontSize: 16, color: colors.ink },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });

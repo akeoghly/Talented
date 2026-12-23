@@ -3,12 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { Role } from '@talented/core';
 import { Platform } from 'react-native';
 import { api, ApiError, clearSession, hasSession, saveSession, setOnSignedOut, type TokenPair } from './api';
+import { clearExports } from './download';
 import { registerForPush } from './push';
 import { storage } from './storage';
 import type { Me } from './types';
 
 interface AuthState {
   ready: boolean;
+  /** There's a session, but the account couldn't be loaded (no connection, or the server is down). */
+  unreachable: boolean;
   me: Me | null;
   role: Role | null;
   requestCode(email: string): Promise<{ devCode?: string }>;
@@ -26,6 +29,7 @@ const ROLE = 'talented.role';
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [ready, setReady] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
   const [role, setRole] = useState<Role | null>(null);
 
@@ -33,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const next = await api<Me>('/me');
       setMe(next);
+      setUnreachable(false);
       const saved = (await storage.get(ROLE)) as Role | null;
       setRole(saved && next.user.roles.includes(saved) ? saved : next.user.roles[0] ?? null);
       return next;
@@ -42,16 +47,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await clearSession();
         setMe(null);
         setRole(null);
+        setUnreachable(false);
+      } else {
+        setUnreachable(true);
       }
       return null;
     }
   }, []);
 
-  const forget = useCallback(() => { setMe(null); setRole(null); qc.clear(); }, [qc]);
+  const forget = useCallback(() => { setMe(null); setRole(null); setUnreachable(false); qc.clear(); }, [qc]);
 
   useEffect(() => {
     setOnSignedOut(forget);
     (async () => {
+      try { clearExports(); } catch { /* the cache folder can't be read; nothing to clean */ }
       await storage.remove(LEGACY_TOKEN); // 30-day tokens from the MVP are no longer accepted.
       if (await hasSession()) await load();
       setReady(true);
@@ -67,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [load, qc]);
 
   const value = useMemo<AuthState>(() => ({
-    ready, me, role,
+    ready, unreachable, me, role,
     requestCode: (email) => api('/auth/code', { body: { email } }),
     verifyCode: async (email, code) => start(await api<TokenPair>('/auth/verify', { body: { email, code, deviceLabel: deviceLabel() } })),
     demoSignIn: async (r) => {
@@ -84,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMe(null);
       setRole(null);
     },
-  }), [ready, me, role, start, load, qc]);
+  }), [ready, unreachable, me, role, start, load, qc]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

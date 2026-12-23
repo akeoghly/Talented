@@ -10,6 +10,8 @@ export const colors = {
   primary300: '#B9A3FF',
   line: '#E3DFD8',
   chip: '#DAD5CC',
+  /** Borders of fields, checkboxes, radios and switches: at least 3:1 on every background. */
+  control: '#857F8F',
   segment: '#EAE6DF',
   muted: '#5E5A6B',
   coral: '#FF6B57',

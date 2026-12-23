@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,12 +10,22 @@ import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { colors } from '@/ui/theme';
 import { withMonitoring } from '@/lib/monitoring';
+import { CantStart, CrashScreen, OfflineBanner } from '@/ui/states';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 15_000, retry: 1 } },
+  defaultOptions: {
+    queries: {
+      staleTime: 15_000, retry: 1, refetchOnReconnect: true,
+      // Try even when offline: the default waits silently, which would look like an empty list.
+      networkMode: 'always',
+    },
+    mutations: { networkMode: 'always' },
+  },
 });
+
+export { CrashScreen as ErrorBoundary };
 
 export default withMonitoring(RootLayout);
 
@@ -36,13 +47,16 @@ function RootLayout() {
 }
 
 function Routes() {
-  const { ready, me, role } = useAuth();
+  const { ready, unreachable, me, role, refresh } = useAuth();
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => undefined);
   }, [ready]);
   if (!ready) return null;
+  if (unreachable && !me) return <CantStart retry={refresh} />;
   const signedIn = !!me;
   return (
+    <View role="main" style={{ flex: 1 }}>
+    <OfflineBanner />
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
       <Stack.Screen name="index" />
       <Stack.Protected guard={!signedIn}>
@@ -64,6 +78,7 @@ function Routes() {
         <Stack.Screen name="(agency)" />
         <Stack.Screen name="submit/[roleId]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="talent/[id]" />
+        <Stack.Screen name="packages" />
         <Stack.Screen name="package-new" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && role === 'company'}>
@@ -74,5 +89,6 @@ function Routes() {
         <Stack.Screen name="applicants/[id]" />
       </Stack.Protected>
     </Stack>
+    </View>
   );
 }

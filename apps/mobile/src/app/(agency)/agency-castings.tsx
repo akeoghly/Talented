@@ -30,9 +30,9 @@ function OpenList({ header }: { header: React.ReactElement }) {
       keyExtractor={(c) => c.id}
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); }} tintColor={colors.primary} />}
-      ListHeaderComponent={<View style={{ paddingTop: 12, paddingBottom: 4, gap: 12 }}>{header}{q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : null}</View>}
+      ListHeaderComponent={<View style={{ paddingTop: 12, paddingBottom: 4, gap: 12 }}>{header}{q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : null}</View>}
       renderItem={({ item }) => <CastingCard casting={item} />}
-      ListEmptyComponent={q.isLoading ? undefined : <Empty title="Nothing open to agencies" body="New castings that take agency submissions will appear here." />}
+      ListEmptyComponent={q.isLoading || q.error ? undefined : <Empty title="Nothing open to agencies" body="New castings that take agency submissions will appear here." />}
     />
   );
 }

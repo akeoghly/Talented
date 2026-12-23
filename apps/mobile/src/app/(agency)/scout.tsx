@@ -26,14 +26,14 @@ export default function Scout() {
               <Small>Freelance talent who said they’re open to representation. Represented talent never appear here.</Small>
             </View>
             <Label>Language</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
+            <ScrollView accessibilityLabel="Language" horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
               {LANGS.map((l) => <Chip key={l} label={l} active={lang === l} onPress={() => setLang(lang === l ? null : l)} />)}
             </ScrollView>
             <Label>Work</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
+            <ScrollView accessibilityLabel="Work" horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
               {WORK.map(([v, l]) => <Chip key={v} label={l} active={work === v} onPress={() => setWork(work === v ? null : v)} />)}
             </ScrollView>
-            {q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : null}
+            {q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : null}
           </View>
         }
         ItemSeparatorComponent={() => <Divider style={{ marginLeft: 92 }} />}
@@ -47,7 +47,7 @@ export default function Scout() {
             </View>
           </Row>
         )}
-        ListEmptyComponent={q.isLoading ? undefined : <View style={{ paddingHorizontal: 20 }}><Empty title="No one matches" body="Loosen a filter to see more freelancers." /></View>}
+        ListEmptyComponent={q.isLoading || q.error ? undefined : <View style={{ paddingHorizontal: 20 }}><Empty title="No one matches" body="Loosen a filter to see more freelancers." /></View>}
         ListFooterComponent={<Small style={{ padding: 20 }}>Invitations to join your roster are coming in the next release.</Small>}
       />
     </Screen>

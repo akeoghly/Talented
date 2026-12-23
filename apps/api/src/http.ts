@@ -57,15 +57,16 @@ export async function readToken(config: Config, req: FastifyRequest): Promise<Au
   }
 }
 
-function hasNul(v: unknown, depth = 0): boolean {
-  if (typeof v === 'string') return v.includes('\0');
+function unstorable(v: unknown, depth = 0): boolean {
+  if (typeof v === 'string') return /\0|\p{Surrogate}/u.test(v);
   if (!v || typeof v !== 'object' || depth > 6 || Buffer.isBuffer(v)) return false;
-  return Object.values(v).some((x) => hasNul(x, depth + 1));
+  return Object.values(v).some((x) => unstorable(x, depth + 1));
 }
 
 export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
-  // Postgres can't store a NUL character, so refuse it here rather than fail on the insert.
-  if (hasNul(value)) throw new HttpError(400, 'invalid', 'That contains a character we can’t accept.');
+  // Postgres can't store a NUL character, nor half an emoji in JSON, so refuse them here
+  // rather than fail on an insert with the work half done.
+  if (unstorable(value)) throw new HttpError(400, 'invalid', 'That contains a character we can’t accept.');
   const result = schema.safeParse(value);
   if (!result.success) {
     const first = result.error.issues[0];

@@ -48,6 +48,8 @@ describe('P1: failed queries never put their values in logs, Sentry or answers',
     const res = await as('talent', 'GET', '/threads/abc%00def');
     expect(res.statusCode).toBe(400);
     expect((await as('talent', 'POST', '/threads/t_bank/messages', { body: 'a\u0000b' })).statusCode).toBe(400);
+    expect((await as('talent', 'POST', '/threads/t_bank/messages', { body: 'half \ud83d emoji' })).statusCode).toBe(400);
+    expect((await as('talent', 'POST', '/threads/t_bank/messages', { body: 'whole 🙂 emoji' })).statusCode).toBe(200);
     expect((await as('talent', 'PUT', '/me/availability', { days: [{ date: '2027-99-99', state: 'free' }] })).statusCode).toBe(400);
     expect((await as('talent', 'PUT', '/me/availability', { days: [{ date: '2027-02-30', state: 'free' }] })).statusCode).toBe(400);
     expect((await as('company', 'POST', '/castings', casting({}, { feeCents: 9_999_999_999 }))).statusCode).toBe(400);

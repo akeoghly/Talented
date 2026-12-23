@@ -160,6 +160,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Security scan of the finished app (ROADMAP C1). It reports, it doesn't block: judge new findings in docs/SECURITY.md §2.
+      - name: MobSF scan
+        id: mobsf
+        continue-on-error: true
+        env:
+          APK: ${{ steps.sign.outputs.artifact }}
+        run: scripts/mobsf-scan.sh "$RUNNER_TEMP/out/$APK" "$RUNNER_TEMP/mobsf"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.mobsf.outcome == 'success'
+        with:
+          name: mobsf-${{ steps.sign.outputs.artifact }}
+          path: ${{ runner.temp }}/mobsf/
+          retention-days: 30
+
   release:
     name: Draft GitHub Release
     needs: apk

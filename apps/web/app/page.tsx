@@ -33,7 +33,7 @@ export default async function Home() {
                 <Link key={c.id} href={`/c/${c.id}`} className="row">
                   <div>
                     <div className="meta">{c.posterName}{c.posterVerified ? <span className="tick" aria-label="verified"> ✓</span> : null}{c.client ? ` for ${c.client}` : ''}</div>
-                    <h3>{c.title}</h3>
+                    <h2>{c.title}</h2>
                   </div>
                   <div className="fee">{r?.fee}</div>
                   <div className="meta">{CATEGORY[c.category]} · {c.usageShort}{r?.shootDates[0] ? ` · shoot ${shortDate(r.shootDates[0])}` : ''}</div>

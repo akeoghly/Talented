@@ -35,7 +35,7 @@ export function OrgCastingList({ header }: { header?: React.ReactElement }) {
           {header}
           <PendingBanner />
           <Button title="Post a casting" icon={<Plus size={20} color="#FFF" />} disabled={!verified} onPress={() => router.push('/post')} />
-          {q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : null}
+          {q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : null}
         </View>
       }
       ItemSeparatorComponent={() => <Divider style={{ marginHorizontal: 20 }} />}

@@ -14,7 +14,7 @@ const STEPS: ApplicationStatus[] = ['sent', 'viewed', 'shortlisted', 'callback',
 function Progress({ status }: { status: ApplicationStatus }) {
   const at = STEPS.indexOf(status);
   return (
-    <View style={{ flexDirection: 'row', gap: 4, marginTop: 10 }} accessibilityLabel={`Stage ${at + 1} of ${STEPS.length}`}>
+    <View style={{ flexDirection: 'row', gap: 4, marginTop: 10 }} aria-label={`Stage ${at + 1} of ${STEPS.length}`}>
       {STEPS.map((s, i) => <View key={s} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: at >= i ? colors.primary : colors.segment }} />)}
     </View>
   );
@@ -30,7 +30,7 @@ export default function Applied() {
         <H1>Applied</H1>
         <Segmented<'open' | 'past'> value={tab} onChange={setTab} options={[{ value: 'open', label: 'In progress' }, { value: 'past', label: 'Past' }]} />
       </View>
-      {q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : (
+      {q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : (
         <FlatList
           data={rows}
           keyExtractor={(a) => a.id}

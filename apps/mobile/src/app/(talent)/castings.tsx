@@ -31,10 +31,10 @@ export default function Castings() {
               <H1>Castings</H1>
               <Small>{rep ? `Represented by ${rep.agencyName}. ${rep.directRule === 'through_me' ? 'They submit you to castings.' : 'They’re copied on direct applications.'}` : 'Every poster is a verified business. Fees shown before you apply.'}</Small>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-              {FILTERS.map(([v, l]) => <Chip key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
+            <ScrollView accessibilityRole="radiogroup" accessibilityLabel="Show" horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
+              {FILTERS.map(([v, l]) => <Chip one key={v} label={l} active={filter === v} onPress={() => setFilter(v)} />)}
             </ScrollView>
-            {q.isLoading ? <Loading /> : q.error ? <ErrorView error={q.error} retry={q.refetch} /> : null}
+            {q.isLoading ? <Loading /> : q.error && !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : null}
           </View>
         }
         renderItem={({ item }) => <CastingCard casting={item} />}

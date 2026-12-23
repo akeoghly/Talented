@@ -3,11 +3,11 @@ import { router } from 'expo-router';
 import { BadgeCheck, ShieldAlert } from 'lucide-react-native';
 import type { CastingView, ThreadSummary } from '@/lib/types';
 import { closesLabel, messageTime, shortDate } from '@/lib/format';
-import { Fact, Pill, Portrait, Row, Small } from './kit';
+import { Fact, Pill, Portrait, Row, Small, TIGHT } from './kit';
 import { colors, fonts, type } from './theme';
 
 export function Verified({ size = 14 }: { size?: number }) {
-  return <BadgeCheck size={size} color={colors.primary} strokeWidth={2} accessibilityLabel="Verified" />;
+  return <View role="img" aria-label="Verified"><BadgeCheck size={size} color={colors.primary} strokeWidth={2} /></View>;
 }
 
 /** The feed card: who's casting, the money, the dates, the terms — in that order. */
@@ -70,7 +70,7 @@ export function ThreadRow({ thread, onPress }: { thread: ThreadSummary; onPress(
         <Row gap={6}>
           {thread.heldOnly ? <ShieldAlert size={14} color={colors.ink} /> : null}
           <Text style={[type.small, { color: thread.unread ? colors.ink : colors.muted, flex: 1 }]} numberOfLines={1}>{preview}</Text>
-          {thread.unread ? <View style={st.dot}><Text style={st.dotText}>{thread.unread}</Text></View> : null}
+          {thread.unread ? <View style={st.dot} aria-label={`${thread.unread} unread`}><Text {...TIGHT} style={st.dotText}>{thread.unread}</Text></View> : null}
         </Row>
       </View>
     </Pressable>

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { TERMS_VERSION, type Role } from '@talented/core';
 import { api } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
-import { Body, Button, CheckRow, Chip, Field, H1, Label, RadioCard, Screen, Small } from '@/ui/kit';
+import { Body, Button, CheckRow, Chip, ErrorText, Field, H1, Label, RadioCard, RadioGroup, Screen, Small } from '@/ui/kit';
 import { LegalLink } from '@/ui/legal';
 import { colors } from '@/ui/theme';
 import { LANGS, toggle, WORK } from '@/lib/options';
@@ -53,11 +53,11 @@ export default function Setup() {
           <H1>Set up your account</H1>
           <Body style={{ color: colors.muted }}>{me?.user.email}</Body>
         </View>
-        <View style={{ gap: 8 }}>
+        <RadioGroup label="What kind of account" style={{ gap: 8 }}>
           <RadioCard title="I’m talent" sub="Actors, models, hosts, voice and KOLs, 18+" selected={kind === 'talent'} onPress={() => setKind('talent')} />
           <RadioCard title="I run an agency" sub="Manage a roster and submit to castings" selected={kind === 'agency'} onPress={() => setKind('agency')} />
           <RadioCard title="I’m hiring for a company" sub="Brands, production houses and ad agencies" selected={kind === 'company'} onPress={() => setKind('company')} />
-        </View>
+        </RadioGroup>
         <Field label="Your name" value={name} onChangeText={setName} autoComplete="name" />
         {kind === 'talent' ? (
           <>
@@ -92,7 +92,7 @@ export default function Setup() {
             the <LegalLink page="guidelines">community guidelines</LegalLink>.
           </Small>
         </View>
-        {error ? <Small style={{ color: colors.ink }}>⚠ {error}</Small> : null}
+        <ErrorText>{error}</ErrorText>
       </View>
     </Screen>
   );

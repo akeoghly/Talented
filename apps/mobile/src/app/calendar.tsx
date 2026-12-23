@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays } from '@talented/core';
 import { api } from '@/lib/api';
-import { dayOfMonth, shortDate, weekdayLetter } from '@/lib/format';
-import { Body, Button, H1, Loading, Row, Screen, Small, TopBar } from '@/ui/kit';
+import { dayOfMonth, shortDate } from '@/lib/format';
+import { Body, Button, ErrorText, ErrorView, H1, Loading, Row, Screen, Small, TIGHT, TopBar } from '@/ui/kit';
 import { colors, fonts } from '@/ui/theme';
 
 type State = 'free' | 'hold' | 'booked';
@@ -26,13 +26,13 @@ export default function Calendar() {
   const q = useQuery({ queryKey: ['availability'], queryFn: () => api<Array<{ date: string; state: State }>>('/me/availability') });
   const [edits, setEdits] = useState<Record<string, State>>({});
   const [saved, setSaved] = useState(false);
-  useEffect(() => setEdits({}), [q.dataUpdatedAt]);
   const start = localToday();
   const days = useMemo(() => Array.from({ length: 28 }, (_, i) => addDays(start, i)), [start]);
   const stateOf = (d: string) => edits[d] ?? q.data?.find((x) => x.date === d)?.state ?? 'none';
   const save = useMutation({
     mutationFn: () => api('/me/availability', { method: 'PUT', body: { days: Object.entries(edits).map(([date, state]) => ({ date, state })) } }),
-    onSuccess: () => { setSaved(true); qc.invalidateQueries({ queryKey: ['availability'] }); },
+    // Edits go only once the saved calendar is back, so a refresh in the background can't lose them.
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['availability'] }); setEdits({}); setSaved(true); },
   });
   const pad = (new Date(start + 'T00:00:00Z').getUTCDay() + 6) % 7; // Monday first
   const changed = Object.keys(edits).length;
@@ -49,26 +49,26 @@ export default function Calendar() {
             <Row key={k} gap={6}><View style={[st.key, { backgroundColor: LOOK[k]!.bg }]} /><Small>{LOOK[k]!.label}</Small></Row>
           ))}
         </Row>
-        {q.isLoading ? <Loading /> : (
+        {q.isLoading ? <Loading /> : !q.data ? <ErrorView error={q.error} retry={q.refetch} /> : (
           <View style={st.grid}>
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Text key={i} style={st.head}>{d}</Text>)}
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Text key={i} aria-hidden {...TIGHT} style={st.head}>{d}</Text>)}
             {Array.from({ length: pad }, (_, i) => <View key={`p${i}`} style={st.cell} />)}
             {days.map((d) => {
               const s = stateOf(d);
               const look = LOOK[s]!;
               return (
                 <Pressable key={d} onPress={() => { setSaved(false); setEdits({ ...edits, [d]: NEXT[s]! }); }} style={st.cell}
-                  accessibilityRole="button" accessibilityLabel={`${shortDate(d)}: ${look.label}`}>
+                  accessibilityRole="button" accessibilityLabel={`${shortDate(d)}: ${look.label}`} accessibilityHint={`Changes it to ${LOOK[NEXT[s]!]!.label.toLowerCase()}`}>
                   <View style={[st.day, { backgroundColor: look.bg }, d === start && { borderWidth: 2, borderColor: colors.primary }]}>
-                    <Text style={[st.num, { color: look.fg }]}>{dayOfMonth(d)}</Text>
-                    <Text style={[st.wd, { color: look.fg }]}>{weekdayLetter(d)}</Text>
+                    <Text {...TIGHT} style={[st.num, { color: look.fg }]}>{dayOfMonth(d)}</Text>
+                    <Text {...TIGHT} style={[st.wd, { color: look.fg }]}>{s === 'none' ? '–' : s === 'hold' ? 'Hold' : look.label}</Text>
                   </View>
                 </Pressable>
               );
             })}
           </View>
         )}
-        {save.error ? <Small style={{ color: colors.ink }}>⚠ {save.error.message}</Small> : null}
+        <ErrorText>{save.error?.message}</ErrorText>
       </View>
     </Screen>
   );
@@ -81,5 +81,5 @@ const st = StyleSheet.create({
   cell: { width: `${100 / 7}%`, aspectRatio: 1, padding: 3 },
   day: { flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   num: { fontFamily: fonts.heading, fontSize: 16 },
-  wd: { fontFamily: fonts.body, fontSize: 10, opacity: 0.8 },
+  wd: { fontFamily: fonts.body, fontSize: 10 },
 });

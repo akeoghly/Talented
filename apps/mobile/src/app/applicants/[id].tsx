@@ -8,7 +8,7 @@ import { STATUS_LABEL, type ApplicationStatus } from '@talented/core';
 import { api } from '@/lib/api';
 import type { Applicant, ApplicantsResponse } from '@/lib/types';
 import { closesLabel } from '@/lib/format';
-import { Button, Divider, Empty, ErrorView, Loading, Pill, Portrait, Row, Screen, Segmented, Small, TopBar } from '@/ui/kit';
+import { Button, ErrorText, Divider, Empty, ErrorView, Loading, Pill, Portrait, Row, Screen, Segmented, Small, TopBar } from '@/ui/kit';
 import { colors, type } from '@/ui/theme';
 
 type F = 'new' | 'short' | 'all';
@@ -53,7 +53,7 @@ export default function Applicants() {
                 { value: 'short', label: `Shortlist · ${all.filter((a) => ['shortlisted', 'callback', 'booked'].includes(a.status)).length}` },
                 { value: 'all', label: `All · ${all.length}` },
               ]} />
-              {move.error ? <Small style={{ color: colors.ink }}>⚠ {move.error.message}</Small> : null}
+              <ErrorText>{move.error?.message}</ErrorText>
             </View>
           }
           ItemSeparatorComponent={() => <Divider style={{ marginHorizontal: 20 }} />}

@@ -6,7 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { saveTextFile } from '@/lib/download';
 import { longDate } from '@/lib/format';
-import { Body, Button, Divider, Field, H3, Label, Small } from '@/ui/kit';
+import { Body, Button, ErrorText, Divider, Field, H3, Label, Small } from '@/ui/kit';
 import { colors } from '@/ui/theme';
 
 const GRACE_DAYS = 14;
@@ -66,7 +66,7 @@ export function DataAndDeletion() {
       ) : (
         <Button kind="ghost" title="Delete account" onPress={() => setConfirming(true)} />
       )}
-      {error ? <Small style={{ color: colors.coral700 }}>{error}</Small> : null}
+      <ErrorText>{error}</ErrorText>
       <Divider />
       <Button kind="outline" title="Sign out" onPress={() => {
         if (Platform.OS === 'web') { void signOut(); return; }
