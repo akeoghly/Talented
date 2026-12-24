@@ -16,6 +16,7 @@ module "staging" {
   edge_enabled          = var.edge_enabled.staging
   push_enabled          = var.push_enabled.staging
   sentry_dsn            = var.sentry_dsn.staging
+  review_until          = var.review_until.staging
   admin_emails          = var.admin_emails
   mail_from             = "talented staging <staging@${var.domain}>"
   resend_api_key        = var.resend_api_key_staging
@@ -44,6 +45,7 @@ module "production" {
   edge_enabled          = var.edge_enabled.production
   push_enabled          = var.push_enabled.production
   sentry_dsn            = var.sentry_dsn.production
+  review_until          = var.review_until.production
   backups_enabled       = true
   admin_emails          = var.admin_emails
   mail_from             = "talented <hello@${var.domain}>"

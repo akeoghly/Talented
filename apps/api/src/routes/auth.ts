@@ -16,6 +16,7 @@ import { clearSessionCookie, deliverSession, isWebClient, refreshCookie } from '
 import { describeDevice, edgeLocation, notMeToken, openNotMeToken } from '../signinNotice';
 import { audit } from '../audit';
 import { countSpike } from '../monitoring';
+import { reviewCodeFor } from '../review';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 /** Wrong tries allowed on one code. */
@@ -39,12 +40,18 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
     // Limits stop code guessing by re-requesting, and stop the endpoint being used to flood an inbox (F3).
     // The one per address is loose because many phones share an address; the ones per email are strict.
     await enforce(db, `code:ip:${req.client.key}`, 40, HOUR, slow);
-    await enforce(db, `code:15m:${who(normalized)}`, 3, 15 * MINUTE, slow);
-    await enforce(db, `code:day:${who(normalized)}`, 10, DAY, slow);
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    const expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
+    // Store reviewers get a fixed code, only for accounts that already exist (review.ts). Nothing is
+    // emailed, so they may ask more often; wrong codes count as for everyone else.
+    const review = reviewCodeFor(config, normalized);
+    const fixed = review && (await db.select({ id: users.id }).from(users).where(eq(users.email, normalized))).length ? review.code : null;
+    await enforce(db, `code:15m:${who(normalized)}`, fixed ? 15 : 3, 15 * MINUTE, slow);
+    await enforce(db, `code:day:${who(normalized)}`, fixed ? 60 : 10, DAY, slow);
+    const code = fixed ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
+    // A fixed code asked for in its last minutes still ends on time.
+    const expiresAt = new Date(Math.min(Date.now() + CODE_TTL_MS, fixed ? review!.until.getTime() : Infinity)).toISOString();
     await db.insert(signInCodes).values({ email: normalized, codeHash: codeHash(normalized, code), attempts: 0, expiresAt })
       .onConflictDoUpdate({ target: signInCodes.email, set: { codeHash: codeHash(normalized, code), attempts: 0, expiresAt } });
+    if (fixed) return { sent: true };
     await services.sendCode(normalized, code, {
       device: describeDevice(req.headers['user-agent']),
       // Location headers are only believed when they came from our own edge (app.ts edgeOnly).
@@ -106,17 +113,22 @@ export function authRoutes(app: FastifyInstance, ctx: Ctx) {
       }
       throw new HttpError(400, 'wrong_code', 'That code isn’t right.');
     }
-    // Whoever deletes the code gets the session, so one code can't start two.
-    const used = await db.delete(signInCodes).where(and(eq(signInCodes.email, normalized), eq(signInCodes.codeHash, row.codeHash))).returning({ email: signInCodes.email });
+    const review = reviewCodeFor(config, normalized);
+    const reviewing = review?.code === code ? review : null;
+    // Whoever deletes the code gets the session, so one code can't start two. Reviewers share a
+    // code that isn't used up, and may sign in on several phones at once.
+    const used = reviewing ? [normalized] : await db.delete(signInCodes).where(and(eq(signInCodes.email, normalized), eq(signInCodes.codeHash, row.codeHash))).returning({ email: signInCodes.email });
     if (!used.length) throw expired();
     await clear(db, `verify-fail:${who(normalized)}`);
     let [user] = await db.select().from(users).where(eq(users.email, normalized));
+    if (!user && reviewing) throw expired();
     if (!user) {
       await db.insert(users).values({ id: newId('u'), email: normalized, roles: [] }).onConflictDoNothing({ target: users.email });
       [user] = await db.select().from(users).where(eq(users.email, normalized));
     }
     if (user!.status !== 'active') throw new HttpError(403, 'account_unavailable', 'This account isn’t available. Contact support@talented.sg.');
-    return deliverSession(config, req, reply, { ...(await startSession(ctx, user!.id, deviceLabel)), isNew: user!.roles.length === 0 });
+    if (reviewing) await audit(db, { actorType: 'user', actorId: user!.id, action: 'auth.review_code', subjectType: 'user', subjectId: user!.id, detail: { device: deviceLabel ?? null } });
+    return deliverSession(config, req, reply, { ...(await startSession(ctx, user!.id, deviceLabel, reviewing?.until)), isNew: user!.roles.length === 0 });
   });
 
   // Development only: one tap into a demo account for each role.

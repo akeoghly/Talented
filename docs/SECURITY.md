@@ -148,6 +148,12 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 **Sign-in codes**
 - Six digits from `crypto.randomInt`. Store `HMAC-SHA256(pepper, lower(email) + ":" + code)`. The pepper is kept in Secrets Manager and is separate from the JWT keys.
 - Codes last 10 minutes, are single-use and allow 5 wrong tries. After that the code is dead and a new one is needed.
+- **One exception, for app store reviewers** (`review.ts`), who can't open an inbox. While `review_until` is set, three fixed addresses (`review-talent@`, `review-company@` and `review-agency@talented.sg`) use one random secret code. You approved this on 24 Dec 2026. Its limits, all tested in `review.test.ts`:
+  - It works only on accounts that already exist, and the same wrong-try limits and lockout apply.
+  - It stops at the end of the chosen day, at most 60 days ahead, and so do the sessions started with it.
+  - Each use is in the audit log as `auth.review_code`.
+  - Review accounts see only each other's castings and talent, and nobody else sees theirs, on the website included.
+  - What's left: someone guessing has about 1 chance in 1,000 for each account in a month, and would reach only sample data.
 - **Limits (stored in Postgres; no Redis needed):**
   - At most 3 code requests per email per 15 minutes, and 10 per day.
   - At most 40 code requests per IP per hour (many people share a mobile network's address).
@@ -205,7 +211,7 @@ A phase isn't finished until its gate passes. Claude prepares the evidence; you 
 5. **Disputes:** a second registration of the same UEN goes to review, not to "taken". The verified owner wins.
 6. Organisations are re-verified every 12 months (by hand: the first is due in 2028). Names can't be changed in the app.
 7. **Kill switch:** suspending an organisation ends every member's sessions, hides its castings and freezes its threads. Everyone in contact with it is notified, and the conversation shows a warning.
-8. **Limits for new organisations** in their first 30 days: 3 open castings. (A limit of 50 new conversations a day isn't built: an organisation can only write to people who applied, and an agency to talent who turned Scout on.)
+8. **Limits for new organisations** in their first 30 days: 3 open castings. (A limit of 50 new conversations a day isn't built: an organisation can only write to people who applied or were submitted, and an agency to its own roster.)
 
 ### 4.4 Privacy and personal data (PDPA)
 

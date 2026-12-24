@@ -78,6 +78,12 @@ variable "admin_emails" {
   type        = list(string)
 }
 
+variable "review_until" {
+  description = "Last day (Singapore) that app store reviewers' fixed sign-in code works; null means there is none."
+  type        = string
+  default     = null
+}
+
 variable "mail_from" {
   type = string
 }

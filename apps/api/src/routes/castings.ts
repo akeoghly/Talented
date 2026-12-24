@@ -11,6 +11,7 @@ import { applications, availability, castingRoles, castings, orgs, representatio
 import { badRequest, forbidden, HttpError, notFound, parse } from '../http';
 import { iso, newId, nowIso, today } from '../ids';
 import { DAY, enforce } from '../ratelimit';
+import { orgsVisibleTo } from '../review';
 
 /** The most castings in one feed; the soonest to close come first. */
 const FEED_LIMIT = 100;
@@ -71,7 +72,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/public/castings', async () => {
     const rows = await db.select({ c: castings, o: orgs }).from(castings)
       .innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg))
+      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg, orgsVisibleTo()))
       .orderBy(desc(castings.featured), asc(castings.closesAt)).limit(12);
     const ids = rows.map((r) => r.c.id);
     const roles = ids.length ? await db.select().from(castingRoles).where(inArray(castingRoles.castingId, ids)) : [];
@@ -80,7 +81,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
 
   app.get('/public/castings/:id', async (req) => {
     const { id } = req.params as { id: string };
-    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg));
+    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg, orgsVisibleTo()));
     if (!row) throw notFound('That casting');
     const roles = await db.select().from(castingRoles).where(eq(castingRoles.castingId, id));
     return { ...castingView(row.c, row.o), roles: roles.map((r) => roleView(r, row.c)) };
@@ -92,7 +93,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
     const { filter } = parse(z.object({ filter: z.enum(['all', 'closing', 'tvc', 'ecom', 'print', 'event']).default('all') }), req.query);
     const rows = await db.select({ c: castings, o: orgs }).from(castings)
       .innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg,
+      .where(and(eq(castings.status, 'open'), gt(castings.closesAt, nowIso()), fromTrustedOrg, orgsVisibleTo(user),
         filter === 'closing' ? lt(castings.closesAt, new Date(Date.now() + 3 * 86400_000).toISOString()) : filter === 'all' ? undefined : eq(castings.category, filter)))
       .orderBy(desc(castings.featured), asc(castings.closesAt)).limit(FEED_LIMIT);
     const castingIds = rows.map((r) => r.c.id);
@@ -107,7 +108,7 @@ export function castingRoutes(app: FastifyInstance, ctx: Ctx) {
   app.get('/castings/:id', async (req) => {
     const user = await currentUser(ctx, req);
     const { id } = req.params as { id: string };
-    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg));
+    const [row] = await db.select({ c: castings, o: orgs }).from(castings).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId)).where(and(eq(castings.id, id), fromTrustedOrg, orgsVisibleTo(user)));
     if (!row) throw notFound('That casting');
     const roles = await db.select().from(castingRoles).where(eq(castingRoles.castingId, id));
     const ctxTalent = await talentContext(user.id);

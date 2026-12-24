@@ -62,6 +62,22 @@ variable "sentry_dsn" {
   }
 }
 
+variable "review_until" {
+  description = "Last day the app store reviewers' fixed sign-in code works, per environment, at most 60 days ahead (docs/STORE.md). Leave out when no app is in review."
+  type        = object({ staging = optional(string), production = optional(string) })
+  default     = {}
+
+  validation {
+    condition     = alltrue([for d in values(var.review_until) : d == null || (can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", d)) && can(timeadd("${d}T00:00:00Z", "0h")))])
+    error_message = "Each review_until must be a real date like 2027-02-10."
+  }
+  validation {
+    # The API refuses to start with a later date; better to find out here.
+    condition     = alltrue([for d in values(var.review_until) : d == null || try(timecmp("${d}T23:59:59+08:00", timeadd(plantimestamp(), "1440h")) <= 0, true)])
+    error_message = "review_until can be at most 60 days ahead."
+  }
+}
+
 variable "resend_api_key_staging" {
   type      = string
   sensitive = true

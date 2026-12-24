@@ -515,6 +515,7 @@ Both will need a paid plan before real traffic arrives. [LOAD.md](LOAD.md) has t
 | JWT key | Every 90 days | 1. Copy the current value into `JWT_PREVIOUS_SECRET`, with `JWT_PREVIOUS_KID` set to the old kid. Today that means adding both to `local.api_secrets` in `infra/modules/environment/secrets.tf`. 2. Run `terraform apply -replace=module.production.random_password.jwt`. 3. Redeploy. 4. After 15 minutes, remove the previous key. |
 | Database passwords | Every 90 days | 1. Reset the role's password in Neon. 2. Run `terraform apply -refresh-only`, then `terraform apply` to update the secret. 3. Redeploy. |
 | Sign-in pepper | Only if leaked | Run `terraform apply -replace=module.production.random_password.pepper`, then redeploy. Live sign-in codes and "This wasn't me" links stop working, which is acceptable. |
+| Store reviewers' code | After each review, or if it gets out | STORE.md "Review accounts". |
 | Resend key | When someone's access ends | 1. Create a new key in Resend. 2. Update `TF_VAR_resend_api_key_*`. 3. Run `terraform apply`, then redeploy. 4. Delete the old key. |
 | R2 key | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.r2`, then redeploy. |
 | Backup R2 key or database role | If leaked | Run `terraform apply -replace=module.production.cloudflare_account_token.backup[0]` (or reset `talented_backup`'s password in Neon, then `terraform apply -refresh-only` and `terraform apply`). The next backup picks it up. |

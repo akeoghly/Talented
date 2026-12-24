@@ -197,8 +197,10 @@ You approve before any design partner signs in.
 | C2 | | Partner testing |
 | C3 | [Checklist](ACCESSIBILITY.md), app states | 15 minutes with a screen reader on each phone |
 | C4 | [Load test](LOAD.md): passes at 10× | Repeat on staging. Neon and Resend need paid plans before a busy public month |
-| C5 | [Drafts](STORE.md) | Your decision on reviewer sign-in; submit |
+| C5 | [Drafts](STORE.md) | Set up the review accounts; submit |
 | C6 | `security.txt`, disclosure page, [incident plan](INCIDENTS.md) | The 30-minute walk-through together |
+
+**Found on 24 Dec 2026, not built:** a real agency can't add talent to its roster. Only the demo data has rosters, so on production agencies can't submit talent, see calendars or send packages of their people. It needs an invitation that the talent accepts. Agencies can't join in partner testing (C2) without it.
 
 **Gate G3 (safe for the public):**
 - No open Critical or High findings.

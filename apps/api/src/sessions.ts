@@ -38,9 +38,10 @@ async function issue(ctx: Ctx, userId: string, sessionId: string): Promise<Token
   return { accessToken: await signToken(ctx.config, userId, sessionId, ACCESS_TTL_SEC), refreshToken, expiresIn: ACCESS_TTL_SEC };
 }
 
-export async function startSession(ctx: Ctx, userId: string, deviceLabel?: string): Promise<TokenPair> {
+export async function startSession(ctx: Ctx, userId: string, deviceLabel?: string, endsBy?: Date): Promise<TokenPair> {
   const id = newId('ses');
-  await ctx.db.insert(sessions).values({ id, userId, deviceLabel: deviceLabel ?? null, expiresAt: new Date(Date.now() + ABSOLUTE_MS).toISOString() });
+  const expiresAt = new Date(Math.min(Date.now() + ABSOLUTE_MS, endsBy?.getTime() ?? Infinity)).toISOString();
+  await ctx.db.insert(sessions).values({ id, userId, deviceLabel: deviceLabel ?? null, expiresAt });
   return issue(ctx, userId, id);
 }
 

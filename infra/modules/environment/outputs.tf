@@ -104,3 +104,8 @@ output "apex_records" {
 output "mapped_hosts" {
   value = local.mapped_hosts
 }
+
+output "review_code" {
+  value     = one(random_password.review[*].result)
+  sensitive = true
+}

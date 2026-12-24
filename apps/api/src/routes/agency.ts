@@ -12,6 +12,7 @@ import { ensureRepresentationThread } from '../threads';
 import { headshotsFor, photosFor, type PhotoView } from '../photos';
 import { blockedAmong } from '../policy';
 import { DAY, enforce, HOUR } from '../ratelimit';
+import { peopleVisibleTo } from '../review';
 
 const ACTIVE = ['sent', 'viewed', 'shortlisted', 'callback'] as const;
 
@@ -158,7 +159,7 @@ export function agencyRoutes(app: FastifyInstance, ctx: Ctx) {
     // Filter and cap in the database, before signing any photo links.
     const scoutRows = (await db.select({ p: talentProfiles }).from(talentProfiles).innerJoin(users, eq(users.id, talentProfiles.userId))
       .where(and(
-        eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), isNull(users.deletionRequestedAt),
+        peopleVisibleTo(user), eq(talentProfiles.openToRepresentation, true), eq(users.status, 'active'), isNull(users.deletionRequestedAt),
         sql`not exists (select 1 from ${representations} where ${representations.talentId} = ${talentProfiles.userId} and ${representations.status} = 'active')`,
         q.language ? sql`${talentProfiles.languages} @> ${JSON.stringify([q.language])}::jsonb` : undefined,
         q.workType ? sql`${talentProfiles.workTypes} @> ${JSON.stringify([q.workType])}::jsonb` : undefined,

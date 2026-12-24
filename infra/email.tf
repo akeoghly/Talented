@@ -58,7 +58,7 @@ resource "cloudflare_email_routing_address" "owner" {
 }
 
 resource "cloudflare_email_routing_rule" "mailboxes" {
-  for_each = local.no_inbox ? toset([]) : toset(["support", "dpo", "security", "hello", "dmarc", "staging"])
+  for_each = local.no_inbox ? toset([]) : toset(["support", "dpo", "security", "hello", "dmarc", "staging", "review-talent", "review-company", "review-agency"])
   zone_id  = var.cloudflare_zone_id
   name     = "${each.value}@ to the owner"
   enabled  = true

@@ -9,4 +9,5 @@ github_repository_id  = "123456789"
 # resend_dkim_public_key = "p=MIGfMA0..."
 # edge_enabled        = { staging = true, production = true }
 # push_enabled        = { staging = true, production = true }
+# review_until        = { production = "2027-02-10" } # only while an app is in review
 # dmarc_policy        = "reject"

@@ -1,3 +1,5 @@
+import { REVIEW_EMAILS, REVIEW_MAX_DAYS } from './review';
+
 /**
  * Configuration is secure by default (SECURITY.md finding F1, F2).
  *
@@ -62,6 +64,8 @@ export interface Config {
   email: { provider: 'log' } | { provider: 'resend'; apiKey: string; from: string };
   /** Emails allowed to sign in to the admin page (with an authenticator app too). */
   adminEmails: string[];
+  /** The fixed sign-in code for app store reviewers, and when it stops (review.ts). Usually unset. */
+  review?: { code: string; until: Date };
   /** data.gov.sg resource ids of the ACRA corporate entity tables; empty means the check is skipped. */
   acraResourceIds: string[];
   /**
@@ -198,6 +202,19 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   // ---- admin ----
   const adminEmails = (env.ADMIN_EMAILS ?? (server ? '' : 'admin@example.com')).split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
   if (adminEmails.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) problems.push('ADMIN_EMAILS must be a comma-separated list of email addresses.');
+
+  // ---- store review ----
+  let review: Config['review'];
+  if (env.REVIEW_CODE || env.REVIEW_UNTIL) {
+    // The date is included: the code stops at the end of that day in Singapore.
+    const until = new Date(/^\d{4}-\d{2}-\d{2}$/.test(env.REVIEW_UNTIL ?? '') ? `${env.REVIEW_UNTIL}T23:59:59+08:00` : NaN);
+    if (!/^\d{6}$/.test(env.REVIEW_CODE ?? '')) problems.push('REVIEW_CODE must be six digits, set together with REVIEW_UNTIL.');
+    if (Number.isNaN(until.getTime())) problems.push('REVIEW_UNTIL must be a date like 2027-02-10, set together with REVIEW_CODE.');
+    else if (until.getTime() > Date.now() + REVIEW_MAX_DAYS * 86_400_000) problems.push(`REVIEW_UNTIL can be at most ${REVIEW_MAX_DAYS} days ahead.`);
+    if (adminEmails.some((e) => REVIEW_EMAILS.includes(e))) problems.push('ADMIN_EMAILS can’t include a store review address.');
+    review = { code: env.REVIEW_CODE ?? '', until };
+  }
+
   const acraResourceIds = (env.ACRA_RESOURCE_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   if (acraResourceIds.some((id) => !/^[A-Za-z0-9_-]{4,80}$/.test(id))) problems.push('ACRA_RESOURCE_IDS must be data.gov.sg resource ids.');
 
@@ -238,6 +255,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sentry: sentryDsn ? { dsn: sentryDsn, release: env.RELEASE || env.K_REVISION || undefined } : undefined,
     email,
     adminEmails,
+    review,
     acraResourceIds,
     media: media!,
   };

@@ -28,3 +28,9 @@ output "backup_service_account" {
 output "backup_bucket" {
   value = module.production.backup_bucket
 }
+
+output "review_code" {
+  description = "Production's sign-in code for app store reviewers, while review_until is set: terraform output -raw review_code"
+  value       = module.production.review_code
+  sensitive   = true
+}

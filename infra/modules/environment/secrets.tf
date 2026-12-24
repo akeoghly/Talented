@@ -26,6 +26,16 @@ resource "random_password" "web" {
   special = false
 }
 
+# The fixed sign-in code for app store reviewers (apps/api/src/review.ts). It exists only
+# while review_until is set; clearing that and setting it again makes a new code.
+resource "random_password" "review" {
+  count   = var.review_until == null ? 0 : 1
+  length  = 6
+  special = false
+  upper   = false
+  lower   = false
+}
+
 locals {
   api_secrets = merge(
     {
@@ -38,6 +48,7 @@ locals {
       R2_SECRET_ACCESS_KEY = sha256(cloudflare_account_token.r2.value)
     },
     var.edge_enabled ? { EDGE_SECRET = random_password.edge.result } : {},
+    var.review_until == null ? {} : { REVIEW_CODE = random_password.review[0].result, REVIEW_UNTIL = var.review_until },
   )
   # One KEY="value" per line, as Node's process.loadEnvFile reads it.
   api_env_file = join("\n", [for k in sort(keys(local.api_secrets)) : "${k}=\"${local.api_secrets[k]}\""])

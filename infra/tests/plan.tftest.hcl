@@ -217,3 +217,44 @@ run "production_backs_up_with_its_own_narrow_identity" {
     error_message = "Only the production-backup environment may act as the backup identity."
   }
 }
+
+run "no_review_code_unless_a_date_is_set" {
+  command = apply
+
+  assert {
+    condition     = !strcontains(module.production.api_env_file_keys, "REVIEW_") && module.production.review_code == null
+    error_message = "Without review_until there must be no fixed sign-in code."
+  }
+}
+
+run "review_code_is_only_where_the_date_is_set" {
+  command = apply
+  variables {
+    review_until = { production = "2020-01-31" }
+  }
+
+  assert {
+    condition     = strcontains(module.production.api_env_file_keys, "REVIEW_CODE") && strcontains(module.production.api_env_file_keys, "REVIEW_UNTIL")
+    error_message = "Production needs the code and its end date together."
+  }
+  assert {
+    condition     = !strcontains(module.staging.api_env_file_keys, "REVIEW_")
+    error_message = "Staging wasn't asked for a review code."
+  }
+}
+
+run "refuses_a_review_date_that_is_not_real" {
+  command = plan
+  variables {
+    review_until = { production = "2027-02-31" }
+  }
+  expect_failures = [var.review_until]
+}
+
+run "refuses_a_review_date_too_far_ahead" {
+  command = plan
+  variables {
+    review_until = { production = "2099-01-01" }
+  }
+  expect_failures = [var.review_until]
+}

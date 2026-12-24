@@ -12,16 +12,17 @@ import { iso, newId, nowIso } from '../ids';
 import { ensureCastingThread, orgUserIds, postSystem } from '../threads';
 import { castingView, roleView } from './castings';
 import { DAY, enforce } from '../ratelimit';
+import { orgsVisibleTo } from '../review';
 import { photosFor, headshotsFor } from '../photos';
 import { assertCanReachOthers } from '../policy';
 
 export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
   const { db, services } = ctx;
 
-  async function loadRole(roleId: string) {
+  async function loadRole(roleId: string, viewer: { email: string }) {
     const [row] = await db.select({ r: castingRoles, c: castings }).from(castingRoles)
       .innerJoin(castings, eq(castings.id, castingRoles.castingId)).innerJoin(orgs, eq(orgs.id, castings.postedByOrgId))
-      .where(and(eq(castingRoles.id, roleId), eq(orgs.verification, 'verified'), isNull(orgs.suspendedAt)));
+      .where(and(eq(castingRoles.id, roleId), eq(orgs.verification, 'verified'), isNull(orgs.suspendedAt), orgsVisibleTo(viewer)));
     if (!row) throw notFound('That role');
     if (row.c.status !== 'open' || new Date(row.c.closesAt).getTime() < Date.now()) throw new HttpError(409, 'closed', 'This casting has closed.');
     return row;
@@ -32,7 +33,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
     const user = await requireRole(ctx, req, 'talent');
     await enforce(db, `apply:${user.id}`, 60, DAY, 'That’s a lot of applications for one day. Try again tomorrow.');
     const input = parse(applySchema, req.body);
-    const { r, c } = await loadRole(input.roleId);
+    const { r, c } = await loadRole(input.roleId, user);
     const [rep] = await db.select().from(representations).where(and(eq(representations.talentId, user.id), eq(representations.status, 'active')));
     const decision = decideDirectApplication({ role: r, casting: c, representation: rep });
     if (!decision.allowed) throw forbidden(APPLY_BLOCK_MESSAGES[decision.reason], decision.reason);
@@ -159,7 +160,7 @@ export function applicationRoutes(app: FastifyInstance, ctx: Ctx) {
     const { user, org } = await requireOrg(ctx, req, 'agency', { verified: true });
     await enforce(db, `submit:${org.id}`, 200, DAY, 'That’s a lot of submissions for one day. Try again tomorrow.');
     const input = parse(submitSchema, req.body);
-    const { r, c } = await loadRole(input.roleId);
+    const { r, c } = await loadRole(input.roleId, user);
     if (!canAgencySubmit(r.applicationMode, org.id, c)) throw forbidden('This role doesn’t take agency submissions from you.', 'no_submissions');
     const roster = await db.select().from(representations)
       .where(and(eq(representations.agencyId, org.id), eq(representations.status, 'active'), inArray(representations.talentId, input.talentIds)));

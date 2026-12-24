@@ -6,7 +6,7 @@ Everything to paste into App Store Connect and Play Console. **Submit both by We
 
 - [ ] **Apple's age-rating questions by Tue 12 Jan.** Apple requires its newest questions to be answered by then, and an unanswered form can block your submission the next day.
 - [ ] **Check that Play Console is an organisation account in Maak's name.** A *personal* account opened after 13 Nov 2023 must run a closed test with at least 12 testers for 14 days in a row before it can publish. To launch on 26 Jan that test would have to start by about **8 Jan**. Other sites say that organisation accounts are exempt; confirm it in Play Console.
-- [ ] **Choose how reviewers sign in** (see "Review accounts").
+- [ ] **Set up the review accounts** and turn on their sign-in code (see "Review accounts").
 - [ ] **Retake the screenshots.** The six in `apps/mobile/store/` use drawn portraits. Use real, consented photos.
 - [ ] **Fill in Maak's details** in `apps/web/lib/company.ts`, because reviewers open the privacy notice.
 - [ ] **Have production live** at talented.sg and api.talented.sg. Reviewers use the real thing.
@@ -133,7 +133,12 @@ Both forms must match the [privacy notice](../apps/web/app/privacy/page.tsx). I 
 
 > talented is a casting platform for Singapore's advertising industry. Users are talent, talent agencies, and companies that cast. It's for people aged 18 and over.
 >
-> SIGN IN: there are no passwords. Enter the email address below, and then the 6-digit code. SIGN-IN DETAILS: SEE "REVIEW ACCOUNTS" IN DOCS/STORE.MD.
+> SIGN IN: there are no passwords. Enter one of these email addresses, tap to get a code, then enter CODE. The code is always the same for these accounts, and no email is needed.
+> - Talent: review-talent@talented.sg
+> - Company: review-company@talented.sg
+> - Agency: review-agency@talented.sg
+>
+> The review accounts see sample castings and people only, so that you don't meet real users.
 >
 > TRY IT AS TALENT: Castings tab > "App review sample casting" > Apply. Then open Inbox to read and answer a message.
 > TRY IT AS A COMPANY: Castings tab > "App review sample casting" > applicants > shortlist someone.
@@ -152,25 +157,47 @@ Both forms must match the [privacy notice](../apps/web/app/privacy/page.tsx). I 
 
 ## Review accounts
 
-Real production accounts in their own organisation, so reviewers never meet real people:
+Three real production accounts share one fixed sign-in code. They're kept apart from everyone else: reviewers see only the sample casting and each other, and real users never see them, on the website either.
 
-| Account | Email | Set up as |
-|---|---|---|
-| Talent | review-talent@talented.sg | "Review Talent", profile and 3 photos, Scout **off** |
-| Company | review-company@talented.sg | Organisation "App Review (talented)", with Maak's own details, verified by you |
-| Agency | review-agency@talented.sg | Organisation "App Review Agency (talented)", with the review talent on its roster |
+**Do steps 1 to 4 before you turn the code on,** because it only works on accounts that already exist.
 
-Then post one casting, "App review sample casting", open to direct applications and closing 30 days ahead. Say in the description that it's a sample and not real work. It's visible to everyone, so **close it once both apps are approved**, and post it again for the next review.
+1. Run `terraform apply` (RUNBOOK step 4), so that mail to the three addresses is forwarded to your inbox.
+2. In the app, sign up once with each address, using the emailed code. You can use the app on production, or `app.talented.sg`.
 
-**The open question: how does a reviewer get the code?** Codes go to the email address, and a reviewer can't open your inbox. There are two ways:
+   | Email | Sign up as |
+   |---|---|
+   | review-talent@talented.sg | Talent, "Review Talent". Add 3 photos and turn on "Open to representation" |
+   | review-company@talented.sg | Company, "App Review (talented)", UEN `T00LL0001A` |
+   | review-agency@talented.sg | Agency, "App Review Agency (talented)", UEN `T00LL0002A` |
 
-| | A shared inbox | A fixed code for these 3 accounts |
-|---|---|---|
-| How | Forward the 3 addresses to a free mailbox, and put its password in the review notes | The API accepts one secret code for these addresses only, until a date you set |
-| Good | No change to how sign-in works | Always works, and is what reviewers are used to |
-| Bad | Mail providers often block a sign-in from a new country, and then the review fails and costs days | It's a deliberate exception to sign-in. It needs strict limits: these 3 addresses only, a random code kept in Secret Manager, an end date, and an entry in the audit log each time |
+   Those two UENs are placeholders: they have the right shape, but belong to nobody. The ACRA check will say "not found", which is expected.
+3. In the admin page, verify both organisations with the note "Store review account".
+4. As the company, post "App review sample casting", open to everyone, closing 60 days ahead. Then apply to it as the talent, and send the talent a message and a callback invite as the company, so that reviewers find something to look at.
+5. **Turn the code on.** In `infra/terraform.tfvars`, set the last day it should work. Allow time for a second try:
 
-I recommend the fixed code. It isn't built, because it's an exception to your sign-in security, so it needs your yes first.
+   ```hcl
+   review_until = { production = "2027-02-10" }
+   ```
+
+   ```bash
+   terraform apply
+   ```
+
+   Then redeploy, so that the API reads the new setting: on GitHub, open Actions › Deploy › the latest run › Re-run all jobs.
+
+6. Read the code, and put it in both stores' review notes in place of CODE:
+
+   ```bash
+   terraform output -raw review_code
+   ```
+
+7. Try it yourself with all three accounts. No email should arrive.
+
+**While it's on:** each use is in the admin page's audit log as `auth.review_code`. If a reviewer deletes an account to test that, it's removed 14 days later; sign in and choose "Keep my account" once the review is over.
+
+**Once both apps are approved:** delete the `review_until` line, run `terraform apply`, and redeploy as in step 5. If you forget, the code stops on its date. Every app update is reviewed again, so set a new date before you submit one; if the line was removed, you get a new code to put in the notes.
+
+**One gap for reviewers to run into:** the agency account's roster is empty, because the app has no way yet for an agency to add talent. See the note in ROADMAP Phase C.
 
 ## If they reject it
 

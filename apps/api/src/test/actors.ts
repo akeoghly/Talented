@@ -38,7 +38,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
-export async function harness(): Promise<Harness> {
+export async function harness(env: Record<string, string> = {}): Promise<Harness> {
   const handle = await testDb();
   await seedIfEmpty(handle.db);
   const codes = new Map<string, string>();
@@ -52,7 +52,7 @@ export async function harness(): Promise<Harness> {
     async acraLookup(uen) { return uen === '202412345A' ? { found: true, entityName: 'TEST CO PTE. LTD.', entityStatus: 'Live Company' } : { found: false }; },
   };
   const routes: Array<{ method: string; url: string }> = [];
-  const config = loadConfig({ APP_ENV: 'test' });
+  const config = loadConfig({ APP_ENV: 'test', ...env });
   const media = createMediaStore(config);
   const app = await buildApp({
     db: handle.db, config, services, media,
